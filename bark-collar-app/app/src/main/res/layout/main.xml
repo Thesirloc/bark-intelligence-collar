@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:focusableInTouchMode="true"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView style="@style/Text" android:text="Bark Collar" android:textSize="26sp" android:textStyle="bold" />
+        <TextView android:id="@+id/state" style="@style/Text" android:layout_marginTop="4dp" android:textColor="@color/accent" android:textSize="18sp" android:textStyle="bold" />
+        <TextView android:id="@+id/problem" style="@style/Text" android:layout_marginTop="6dp" android:textColor="@color/warning" android:visibility="gone" />
+
+        <Button
+            android:id="@+id/startStop"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/button"
+            android:stateListAnimator="@null"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+        <TextView android:id="@+id/hint" style="@style/Text.Soft" android:layout_marginTop="8dp" />
+
+        <LinearLayout style="@style/Card">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+                <TextView style="@style/Text" android:layout_width="0dp" android:layout_weight="1" android:text="Bark score now" android:textStyle="bold" />
+                <TextView android:id="@+id/score" style="@style/Text" android:layout_width="wrap_content" android:fontFeatureSettings="tnum" android:textSize="26sp" android:textStyle="bold" />
+            </LinearLayout>
+            <ProgressBar android:id="@+id/scoreBar" style="@android:style/Widget.DeviceDefault.Light.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="16dp" android:max="100" />
+            <TextView android:id="@+id/scoreNote" style="@style/Text.Soft" android:layout_marginTop="6dp" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+                <TextView android:id="@+id/found" style="@style/Count" />
+                <TextView android:id="@+id/waiting" style="@style/Count" />
+                <TextView android:id="@+id/sent" style="@style/Count" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+                <TextView style="@style/Count.Name" android:text="Clips found" />
+                <TextView style="@style/Count.Name" android:text="Waiting" />
+                <TextView style="@style/Count.Name" android:text="Sent" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/Text" android:text="Home base" android:textStyle="bold" />
+            <TextView style="@style/Text.Soft" android:layout_marginTop="10dp" android:labelFor="@id/address" android:text="Laptop address" />
+            <EditText android:id="@+id/address" style="@style/Field" android:hint="192.168.1.5:8080" android:importantForAutofill="no" android:inputType="textUri" />
+            <TextView style="@style/Text.Soft" android:layout_marginTop="10dp" android:labelFor="@id/pairing" android:text="Pairing code, shown by the receiver" />
+            <EditText android:id="@+id/pairing" style="@style/Field" android:importantForAutofill="no" android:inputType="number" />
+            <Button
+                android:id="@+id/test"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/button_light"
+                android:stateListAnimator="@null"
+                android:text="Test connection"
+                android:textAllCaps="false"
+                android:textColor="@color/accent"
+                android:textSize="16sp" />
+            <TextView android:id="@+id/base" style="@style/Text.Soft" android:layout_marginTop="8dp" android:visibility="gone" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/Text" android:labelFor="@id/cutoff" android:text="Bark cut-off, from 0 to 1" android:textStyle="bold" />
+            <TextView style="@style/Text.Soft" android:layout_marginTop="4dp" android:text="Raise it if other sounds count as barks. Lower it if barks are missed. Clear it to go back to the tested value." />
+            <EditText android:id="@+id/cutoff" style="@style/Field" android:layout_marginTop="8dp" android:importantForAutofill="no" android:inputType="numberDecimal" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
