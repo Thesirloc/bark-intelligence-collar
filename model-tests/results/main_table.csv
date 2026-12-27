@@ -1,0 +1,5 @@
+method,clean,medium_noise,noise_as_loud_as_bark,cutoff
+YAMNet,1.0,0.685,0.295,0.1992
+CED-tiny,1.0,0.845,0.43,0.2453
+CED-mini,1.0,0.94,0.57,0.158
+CED-tiny + trained layer,1.0,0.985,0.95,0.8611

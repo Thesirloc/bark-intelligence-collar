@@ -1,0 +1,5 @@
+numpy
+scipy
+scikit-learn
+sherpa-onnx==2.0.4
+ai-edge-litert==2.5.0
