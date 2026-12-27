@@ -1,0 +1,60 @@
+# Bark Intelligence Collar
+
+A wearable that hears a dog bark and records the 20 seconds around it, with motion, GPS and time. A home base stores each clip, and the
+owner labels what caused the bark.
+
+For this prototype the wearable is an Android phone. The product would be a small unit that fits on a dog collar.
+
+## How it fits together
+
+1. The phone listens all the time and runs the bark detector itself.
+2. When it hears a bark, it tells the home base at once, and saves 10 s of sound from before and after.
+3. Every minute it sends its waiting clips to the home base over home Wi-Fi.
+4. The owner opens a web page, plays each clip and taps what caused it.
+5. The labelled clips can be downloaded, and used to train the detector again.
+
+## What is here
+
+| Folder | What it is |
+|---|---|
+| [`bark-collar-app`](bark-collar-app) | Android app in Kotlin, with build and install instructions |
+| [`home-base`](home-base) | Server and labelling page in Node.js and React, with setup instructions |
+| [`model-tests`](model-tests) | How the detector was chosen and trained, with raw scores for every test clip |
+| [`test-receiver`](test-receiver) | A tiny stand-in for the home base, used while building the app |
+
+## Try it
+
+1. Start the home base: see [`home-base/README.md`](home-base/README.md).
+2. Build and install the app: see [`bark-collar-app/README.md`](bark-collar-app/README.md).
+3. Enter the laptop address and pairing code in the app, press **Start listening**, and play a bark near the phone.
+
+## Status
+
+| Item | State |
+|---|---|
+| Research note | Will be added |
+| Design memo | Will be added |
+| App code | Done |
+| Base station code | Done |
+| Labelled dataset and labelling note | To do |
+| Test report with raw measurements | To do |
+| Failure log | To do |
+| 3-minute video | To do |
+
+## Bill of materials
+
+Nothing was bought for this prototype.
+
+| Part | Model | Paid |
+|---|---|---|
+| Collar unit | [FILL: phone model] | [FILL] |
+| Home base | [FILL: laptop model] | [FILL] |
+
+## Photos
+
+[FILL: photos of the build]
+
+## Left for later versions
+
+Sound from inside the home, video from the home's CCTV, and vitals such as heart and breathing rate. They are left out because
+of time and budget. How each one would fit in is in the [`home-base` README](home-base/README.md#planned-for-later-versions).
