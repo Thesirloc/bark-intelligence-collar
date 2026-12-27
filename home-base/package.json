@@ -1,0 +1,43 @@
+{
+  "name": "home-base",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Stores bark clips from the Bark Collar app and serves the labelling page",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "build": "tsc -p server && vite build",
+    "start": "node dist/server/index.js",
+    "import": "node dist/server/import.js",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "archiver": "^8.0.0",
+    "better-sqlite3": "^13.2.0",
+    "express": "^5.3.0",
+    "multer": "^2.5.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
+    "@types/archiver": "^8.0.0",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "overrides": {
+    "minimatch": ">=11.0.8"
+  },
+  "allowScripts": {
+    "better-sqlite3": false
+  }
+}
