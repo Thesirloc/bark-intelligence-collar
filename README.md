@@ -46,7 +46,7 @@ Solid teal boxes are in the prototype. Dashed amber boxes are for later.
 | App code | Done |
 | Base station code | Done |
 | [Labelled dataset and labelling note](dataset) | 137 barks in 40 clips |
-| [Test report](test-report) with raw measurements | Detector and battery measured. GPS route not measured |
+| [Test report](test-report) with raw measurements | Detector, home use and battery measured. GPS route not measured |
 | [Failure log](test-report/failure-log.md) | Done |
 | [Video of the prototype](video/demo.mp4) | Done |
 

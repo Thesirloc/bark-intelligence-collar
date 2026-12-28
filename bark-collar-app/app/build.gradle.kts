@@ -11,8 +11,8 @@ android {
         applicationId = "com.barkcollar.app"
         minSdk = 29         // Android 10
         targetSdk = 36      // Android 16. Android 17 rules need an extra permission to reach the laptop.
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
         // Phones use arm64-v8a. For the emulator, build with -Pabis=x86_64
         ndk { abiFilters += (findProperty("abis") as String? ?: "arm64-v8a").split(",") }
     }

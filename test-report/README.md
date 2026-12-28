@@ -5,7 +5,7 @@
 | Battery drain over at least 4 hours | Done, below |
 | Precision and recall on held-out audio | Done, below |
 | False alarms from recorded everyday sounds | Done, below |
-| False alarms in the home | Speech and TV can set it off, see the limits below. Figures come with the retrained version |
+| False alarms in the home, and the retrained detector | Done, below |
 | GPS accuracy on a known route | Not measured in this version |
 
 ## Bark detector
@@ -48,8 +48,52 @@ After laughing, pigs and hens (10 of 80 each) and a hand saw (8 of 80) set it of
 
 - There are only 40 different dog clips. The noisy ones are the same barks with noise added.
 - It ran on a computer, not through a phone microphone.
-- **ESC-50 has no speech, TV, door slam or child shouting.** At home, speech and TV also set the detector off, so its false alarm rate there is
-  higher than 2%. A version retrained on those recordings comes next.
+- ESC-50 has no speech, TV, door slam or child shouting. Speech and TV are tested in the next section. Door slam and child shouting are not
+  measured.
+- These figures are for the first detector, in app 1.0 to 1.2.
+
+## Home use, and the retrained detector
+
+**At home the first detector was much worse than the desk test suggested. Retraining removed four in five of those false alarms.**
+
+The app recorded 118 clips over one evening, one night and the next day. Two other sound models and a search for repeated recordings showed that
+only 40 clips clearly held a bark. **70 were false alarms,** mostly people talking and TV, and 8 were unclear.
+
+App 1.3 has a layer retrained on those clips, and on open recordings of 40 English speakers and 200 Hindi pieces.
+
+| Tested on recordings it had not learned from | First detector | Retrained, app 1.3 |
+|---|---|---|
+| Home false alarms that still set it off | 43 of 70 | **8 of 70** |
+| The same sounds made loud, as if close to the phone | 43 of 70 | **22 of 70** |
+| New English speakers who set it off | 11 of 400 | **3 of 400** |
+| New Hindi speakers who set it off | 2 of 200 | 2 of 200 |
+| Other desk sounds that set it off | 78 of 3,920 | **59 of 3,920** |
+| Home clips with a bark, still caught | 37 of 40 | 34 of 40 |
+| Desk barks caught | 430 of 440 | 427 of 440 |
+
+**What I learned**
+
+- **It was the TV and the room, not speech itself.** Clear speech set off the first detector only 3% of the time.
+- **Learning only from my home made it worse for new people.** In that version, 53 of 400 pieces of English speech set it off. Adding many other
+  voices fixed it.
+
+**How it was tested**
+
+- The home clips were split into five stretches of time, the desk recordings into five groups, and the English speakers into five groups. Each part
+  was scored by a layer that had not met it. For this test, no layer had met any Hindi.
+- Scores for every recording: [`home_clip_scores.csv`](../model-tests/results/home_clip_scores.csv) and
+  [`speech_scores.csv`](../model-tests/results/speech_scores.csv). The script is [`10_retrain_home.py`](../model-tests/10_retrain_home.py).
+
+**Limits**
+
+- The home clips are only sounds that the first detector picked. The new one may be set off by sounds that are not in this list.
+- Replayed through the test, the first detector is set off by 43 of its 70 false alarms, not all 70, because the 0.5 s checks fall at slightly
+  different moments.
+- Software sorted the home clips into barks and false alarms. A person has not listened to all of them.
+- Many home barks are replays of the same recordings, so "34 of 40" says little about new dogs.
+- The cut-off, 0.88, was chosen after seeing these results, so they may be slightly flattering.
+- Loud TV close to the phone is still the weak spot.
+- App 1.3 has not been measured live at home yet.
 
 ## Battery
 
