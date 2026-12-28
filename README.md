@@ -13,6 +13,10 @@ For this prototype the wearable is an Android phone. The product would be a smal
 4. The owner opens a web page, plays each clip and taps what caused it.
 5. The labelled clips can be downloaded, and used to train the detector again.
 
+Solid teal boxes are in the prototype. Dashed amber boxes are for later.
+
+![The full architecture, with the prototype and the future scope](project-log/diagrams/architecture.png)
+
 ## What is here
 
 | Folder | What it is |
@@ -21,6 +25,7 @@ For this prototype the wearable is an Android phone. The product would be a smal
 | [`home-base`](home-base) | Server and labelling page in Node.js and React, with setup instructions |
 | [`model-tests`](model-tests) | How the detector was chosen and trained, with raw scores for every test clip |
 | [`test-receiver`](test-receiver) | A tiny stand-in for the home base, used while building the app |
+| [`project-log`](project-log) | Diagrams, plans, screens, and what broke along the way |
 
 ## Try it
 
@@ -57,4 +62,5 @@ Nothing was bought for this prototype.
 ## Left for later versions
 
 Sound from inside the home, video from the home's CCTV, and vitals such as heart and breathing rate. They are left out because
-of time and budget. How each one would fit in is in the [`home-base` README](home-base/README.md#planned-for-later-versions).
+of time and budget. How each one would fit in is in the [`home-base` README](home-base/README.md#planned-for-later-versions). There are also
+plans for [bark types](project-log/plans/bark-types.md) and [a model that learns emotions](project-log/plans/learning-emotions.md).
