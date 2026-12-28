@@ -38,10 +38,11 @@ It copies everything from `..\test-receiver\received`. Clips that are already he
 
 ## Label clips
 
-**To label** shows one day at a time, as a line from 12 am to 11:59 pm.
+**To label** shows the waiting barks on one line of time, six hours at a time.
 
-1. Pick a day. The arrows jump to days with barks waiting.
-2. Choose a mark on the line. A number means several barks close together, and a second line below shows each one.
+1. Drag the line left and right, or pick a day. The line runs on past midnight.
+2. Choose a mark. A number means several barks close together, and opens a panel with a dot for each one. The arrows beside the title step through
+   the barks one by one.
 3. Play the clip and read its details.
 4. Choose what caused it, and every emotion that fits. **Add new cause** adds your own.
 5. Press **Save and go to next**. The bark leaves the line, and **Undo** brings it back.
@@ -53,7 +54,7 @@ It copies everything from `..\test-receiver\received`. Clips that are already he
 
 Emotions are what the person hears in the bark, not proof of what the dog felt. They are collected so a later version can learn from them.
 
-**All clips** finds any clip by cause, emotion or date, and changes its label. **Report** has the charts and the ZIP of labelled clips. The ZIP
+**All clips** finds any clip by cause, emotion or date, and changes its label. **Charts** has the charts and the ZIP of labelled clips. The ZIP
 holds `clips.csv` with a 1 or 0 column for each emotion, the sound, the motion data and every label ever given.
 
 ## How it works

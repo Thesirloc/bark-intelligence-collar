@@ -16,7 +16,7 @@ export function ReportPage({ status, onError }: { status: Status | null; onError
   const sure = report.labelled - report.causes.find((c) => c.cause === "not_sure")!.count;
   return (
     <main>
-      <h1>Report</h1>
+      <h1>Charts</h1>
       <section className="download">
         <div>
           <h2>{report.labelled} of {plural(report.clips, "clip")} labelled</h2>

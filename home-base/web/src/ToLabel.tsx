@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { barkTime, call, type Clip, dayName, type Draft, exactTimeOfDay, plural, type Status } from "./api";
+import { barkTime, call, type Clip, dayOf, type Draft, exactTimeOfDay, plural, type Status, wholeDay } from "./api";
 import { useDescribe } from "./causes";
 import { ClipFacts } from "./ClipFacts";
 import { ComingSoon } from "./ComingSoon";
@@ -9,19 +9,15 @@ import { Timeline } from "./Timeline";
 
 const NEAR = 120_000;       // barks this close can share a label
 
-const two = (n: number) => String(n).padStart(2, "0");
-const dayOf = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
 const longDay = (day: string) => new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${day}T12:00`));
-function wholeDay(day: string) {
-  const from = new Date(`${day}T00:00`), to = new Date(from);
-  to.setDate(to.getDate() + 1);
-  return { from: from.getTime(), to: to.getTime() };
-}
+
+const Arrow = ({ back = false }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={back ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} /></svg>;
 
 export function ToLabel({ status, onChange, onError }: { status: Status | null; onChange: () => void; onError: (e: unknown) => void }) {
   const describe = useDescribe();
   const [clips, setClips] = useState<Clip[] | null>(null);        // every clip waiting, oldest first
-  const [day, setDay] = useState("");
+  const [day, setDay] = useState("");                             // the day on the screen
+  const [aim, setAim] = useState<{ at: number } | null>(null);
   const [chosen, setChosen] = useState("");                       // stays put when new clips arrive
   const [shareLabel, setShareLabel] = useState(false);
   const [saved, setSaved] = useState<{ ids: number[]; first: Clip; count: number; draft: Draft } | null>(null);
@@ -32,11 +28,14 @@ export function ToLabel({ status, onChange, onError }: { status: Status | null; 
   useEffect(() => { void load(); }, [load, status?.clips, status?.to_label, status?.need_emotion]);
 
   const days = useMemo(() => [...new Set(clips?.map((clip) => dayOf(barkTime(clip))))], [clips]);
-  const shownDay = day || days.at(-1) || dayOf(Date.now());
-  const today = useMemo(() => clips?.filter((clip) => dayOf(barkTime(clip)) === shownDay) ?? [], [clips, shownDay]);
-  const current = today.find((clip) => clip.id === chosen) ?? today[0];
+  const today = dayOf(Date.now());
+  const lastDay = [today, days.at(-1) ?? ""].sort().at(-1)!;
+  const shownDay = day || days.at(-1) || today;
+  const onDay = (d: string) => (clip: Clip) => dayOf(barkTime(clip)) === d;
+  const at = clips ? clips.findIndex((clip) => clip.id === chosen) : -1;
+  const current = clips?.[at] ?? clips?.find(onDay(shownDay)) ?? clips?.at(-1);
   // Close barks can share a label, but only with barks that are waiting for the same thing
-  const near = current ? today.filter((clip) => clip !== current && Math.abs(barkTime(clip) - barkTime(current)) <= NEAR && clip.label?.cause === current.label?.cause) : [];
+  const near = current ? clips!.filter((clip) => clip !== current && Math.abs(barkTime(clip) - barkTime(current)) <= NEAR && clip.label?.cause === current.label?.cause) : [];
   useEffect(() => { setChosen(current?.id ?? ""); setShareLabel(false); }, [current?.id]);
 
   // After saving, the next bark starts at the top of the screen
@@ -44,7 +43,13 @@ export function ToLabel({ status, onChange, onError }: { status: Status | null; 
     if (saved && article.current && article.current.getBoundingClientRect().top < 0) article.current.scrollIntoView();
   }, [saved]);
 
-  const goTo = (to: string | undefined) => { if (to) { setDay(to); setChosen(""); } };
+  function goTo(to: string | undefined) {
+    if (!to || to < days[0] || to > lastDay) return;
+    const first = clips!.find(onDay(to));
+    if (first) setChosen(first.id);
+    setDay(to);
+    setAim({ at: first ? barkTime(first) : wholeDay(to).from });
+  }
 
   async function save(draft: Draft) {
     if (saving || !current) return;
@@ -52,11 +57,10 @@ export function ToLabel({ status, onChange, onError }: { status: Status | null; 
     const done = shareLabel ? [current, ...near] : [current];
     try {
       const { ids } = await call<{ ids: number[] }>("/labels", { clip_ids: done.map((clip) => clip.id), ...draft });
-      const left = today.filter((clip) => !done.includes(clip));
+      const left = clips!.filter((clip) => !done.includes(clip));
       setSaved({ ids, first: current, count: done.length, draft });
-      setDay(shownDay);
       setChosen((left.find((clip) => barkTime(clip) > barkTime(current)) ?? left.at(-1))?.id ?? "");
-      setClips(clips!.filter((clip) => !done.includes(clip)));
+      setClips(left);
       onChange();
     } catch (e) { onError(e); } finally { setSaving(false); }
   }
@@ -66,7 +70,6 @@ export function ToLabel({ status, onChange, onError }: { status: Status | null; 
     try {
       await call("/labels/undo", { ids: saved.ids });
       await load();
-      setDay(dayOf(barkTime(saved.first)));
       setChosen(saved.first.id);
       setSaved(null);
       onChange();
@@ -78,6 +81,8 @@ export function ToLabel({ status, onChange, onError }: { status: Status | null; 
   const old = clips.length - fresh;
   const earlier = days.filter((d) => d < shownDay).at(-1);
   const later = days.find((d) => d > shownDay);
+  const waiting = clips.filter(onDay(shownDay)).length;
+  const place = current ? clips.indexOf(current) : -1;
 
   return (
     <main>
@@ -87,10 +92,10 @@ export function ToLabel({ status, onChange, onError }: { status: Status | null; 
           {old > 0 && <p className="soft">{fresh ? `${fresh} new, and ${old} that only need` : `${old === 1 ? "It only needs" : "They only need"}`} an emotion</p>}
         </div>
         {clips.length > 0 && (
-          <div className="day-picker">
-            <button className="quiet" disabled={!earlier} onClick={() => goTo(earlier)} aria-label="Earlier day with barks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
-            <input type="date" aria-label="Day" value={shownDay} max={dayOf(Date.now())} onChange={(e) => goTo(e.target.value)} />
-            <button className="quiet" disabled={!later} onClick={() => goTo(later)} aria-label="Later day with barks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+          <div className="arrows day-picker">
+            <button className="quiet" disabled={!earlier} onClick={() => goTo(earlier)} aria-label="Earlier day with barks"><Arrow back /></button>
+            <input type="date" aria-label="Day" value={shownDay} min={days[0]} max={lastDay} onChange={(e) => goTo(e.target.value)} />
+            <button className="quiet" disabled={!later} onClick={() => goTo(later)} aria-label="Later day with barks"><Arrow /></button>
           </div>
         )}
       </div>
@@ -99,19 +104,23 @@ export function ToLabel({ status, onChange, onError }: { status: Status | null; 
 
       {clips.length === 0 && <p className="empty">{status?.clips ? "Every clip has a label. " : "No clips have arrived yet. Start listening in the Bark Collar app. "}New ones show up here by themselves.</p>}
 
-      {clips.length > 0 && (
+      {current && (
         <section className="day-box">
-          <h2>{longDay(shownDay)} <span className="soft">{today.length ? `${today.length} waiting` : "Nothing waiting"}</span></h2>
-          {current ? <Timeline clips={today} day={wholeDay(shownDay)} current={current} together={shareLabel ? near : []} onChoose={(clip) => setChosen(clip.id)} /> : (
-            <div className="row">{[earlier, later].map((d) => d && <button key={d} className="quiet" onClick={() => goTo(d)}>Go to {longDay(d)}</button>)}</div>
-          )}
-          {today.some((clip) => clip.label) && <p className="key"><i className="new" /> New <i className="hollow" /> Only needs an emotion</p>}
+          <h2>{longDay(shownDay)} <span className="soft">{waiting ? `${waiting} waiting` : "Nothing waiting"}</span></h2>
+          <Timeline clips={clips} current={current} together={shareLabel ? near : []} aim={aim} onChoose={(clip) => setChosen(clip.id)} onDay={setDay} />
+          {old > 0 && <p className="key"><i className="new" /> New <i className="hollow" /> Only needs an emotion</p>}
         </section>
       )}
 
       {current && (
         <article key={current.id} ref={article}>
-          <h2>Bark at {exactTimeOfDay(barkTime(current))}</h2>
+          <div className="bark-title">
+            <h2>Bark at {exactTimeOfDay(barkTime(current))} <span className="soft">{longDay(dayOf(barkTime(current)))}</span></h2>
+            <div className="arrows">
+              <button className="quiet" disabled={place === 0} onClick={() => setChosen(clips[place - 1].id)} aria-label="Previous bark" title="Previous bark"><Arrow back /></button>
+              <button className="quiet" disabled={place === clips.length - 1} onClick={() => setChosen(clips[place + 1].id)} aria-label="Next bark" title="Next bark"><Arrow /></button>
+            </div>
+          </div>
           <Player clip={current} shortcut />
           <div className="about">
             <ClipFacts clip={current} />

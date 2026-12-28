@@ -9,7 +9,7 @@ import { SignIn } from "./SignIn";
 import "./style.css";
 import { ToLabel } from "./ToLabel";
 
-const PAGES = { label: "To label", clips: "All clips", report: "Report" };
+const PAGES = { label: "To label", clips: "All clips", charts: "Charts" };
 type Page = keyof typeof PAGES;
 const pageFromAddress = (): Page => { const p = location.hash.slice(1); return p in PAGES ? (p as Page) : "label"; };
 
@@ -61,7 +61,7 @@ function App() {
       {error && <p className="error banner" role="alert">{error}</p>}
       {page === "label" && <ToLabel status={status} onChange={refresh} onError={onError} />}
       {page === "clips" && <AllClips status={status} onChange={refresh} onError={onError} />}
-      {page === "report" && <ReportPage status={status} onError={onError} />}
+      {page === "charts" && <ReportPage status={status} onError={onError} />}
     </CausesProvider>
   );
 }

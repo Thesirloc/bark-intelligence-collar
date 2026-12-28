@@ -1,118 +1,187 @@
-import { useEffect, useRef, useState } from "react";
-import { barkTime, type Clip, exactTimeOfDay, plural, timeOfDay } from "./api";
+import { type MouseEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { barkTime, type Clip, dayOf, exactTimeOfDay, plural, timeOfDay, wholeDay } from "./api";
 
-const MARK = 24;            // width of one bark on the line, in pixels
-const STACK = 5;            // barks that would overlap are stacked up to this high
-const SHORTEST = 4 * 60_000;
+const HOUR = 3_600_000;
+const SPAN = 6 * HOUR;      // how much time is on the screen at once
+const EDGE = 36;            // room at both ends, in pixels
+const ROOM = 36;            // each mark has at least this many pixels to itself
+const PANEL_SIDES = 64;     // the panel's margins and padding, in pixels
+const DOT = 24;             // width of one bark in the panel
+const TALLEST = 5;          // how many dots a pile may have before it spreads
+const STEPS = [5, 10, 15, 20, 30, 60].map((minutes) => minutes * 60_000);
 
-interface Range { from: number; to: number }
+const hourName = new Intl.DateTimeFormat(undefined, { hour: "numeric" });
+const dateName = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
 
-/** Barks that would touch on the day line become one numbered mark. */
-function group(clips: Clip[], day: Range, width: number): Clip[][] {
-  const space = (MARK + 14) * ((day.to - day.from) / width);
-  const groups: Clip[][] = [];
-  for (const clip of clips) {
-    const last = groups.at(-1);
-    if (last && barkTime(clip) - barkTime(last[0]) < space) last.push(clip);
-    else groups.push([clip]);
-  }
-  return groups;
+/** Where the line should start to show a moment: on the hour, up to an hour or two before it, within its own day. */
+function startFor(ms: number): number {
+  const day = wholeDay(dayOf(ms));
+  return Math.min(Math.max(new Date(ms - HOUR).setMinutes(0, 0, 0), day.from), day.to - SPAN);
 }
 
-/** The stretch of time to show for some barks, with a little room on both sides. */
-function rangeOf(clips: Clip[]): Range {
-  const first = barkTime(clips[0]), last = barkTime(clips.at(-1)!);
-  const room = Math.max((last - first) * 0.06, (SHORTEST - (last - first)) / 2, 20_000);
-  return { from: first - room, to: last + room };
-}
-
-/** How high each bark sits, so that none cover each other. */
-function heights(clips: Clip[], range: Range, width: number): number[] {
-  const ends: number[] = [];      // where the last bark on each level ends
-  return clips.map((clip) => {
-    const x = ((barkTime(clip) - range.from) / (range.to - range.from)) * width;
-    let level = ends.findIndex((end) => x >= end);
+/** Where each dot sits in the panel, so that none cover each other. A tall pile spreads a little to the sides. */
+function arrange(places: number[], width: number, spread = 0): { x: number; level: number }[] {
+  const ends: number[] = [];          // where the last dot on each level ends
+  const dots = places.map((place) => {
+    const fits = (end: number) => end <= place + spread && end + DOT <= width;
+    let level = ends.findIndex(fits);
     if (level < 0) level = ends.length;
-    ends[level] = x + MARK;
-    return level;
+    const x = Math.max(place, ends[level] ?? 0);
+    ends[level] = x + DOT;
+    return { x: x + DOT / 2, level };
   });
+  return ends.length > TALLEST && spread < 2 * DOT ? arrange(places, width, spread + DOT / 2) : dots;
 }
 
-/** Splits barks at their longest gap until each part has room to show every bark on its own. */
-function split(clips: Clip[], width: number): Clip[][] {
-  if (clips.length < 2 || Math.max(...heights(clips, rangeOf(clips), width)) < STACK) return [clips];
-  let at = 1;
-  for (let i = 1; i < clips.length; i++) if (barkTime(clips[i]) - barkTime(clips[i - 1]) > barkTime(clips[at]) - barkTime(clips[at - 1])) at = i;
-  return [...split(clips.slice(0, at), width), ...split(clips.slice(at), width)];
+interface Props {
+  clips: Clip[];                      // every bark that is waiting, oldest first
+  current: Clip;
+  together: Clip[];                   // other barks that will get the same label
+  aim: { at: number } | null;         // a moment to move to
+  onChoose: (clip: Clip) => void;
+  onDay: (day: string) => void;       // the day in the middle of the screen
 }
 
-interface Props { clips: Clip[]; day: Range; current: Clip; together: Clip[]; onChoose: (clip: Clip) => void }
-
-/** A line for the whole day, and below it a closer look at the part around the chosen bark. */
-export function Timeline({ clips, day, current, together, onChoose }: Props) {
+/** One line of time that is dragged left and right, six hours at a time. A numbered mark opens a panel with its barks. */
+export function Timeline({ clips, current, together, aim, onChoose, onDay }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  const [start, setStart] = useState(() => startFor(barkTime(current)));     // the time at the left edge
+  const from = wholeDay(dayOf(barkTime(clips[0]))).from;
+  const to = wholeDay(dayOf(Math.max(barkTime(clips.at(-1)!), Date.now()))).to;
+  const scale = Math.max(width - 2 * EDGE, 1) / SPAN;                        // pixels for each millisecond
+  const place = (ms: number) => EDGE + (ms - from) * scale;
+  const outside = (clip: Clip) => { const x = (barkTime(clip) - start) * scale + EDGE; return x < 0 ? -1 : x > width ? 1 : 0; };
+
+  const moving = useRef<number | null>(null);        // where the line is going by itself
+  function moveTo(ms: number, smooth: boolean) {
+    moving.current = ms;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    box.current!.scrollTo({ left: (ms - from) * scale, behavior: smooth && !calm && Math.abs(ms - start) < 2 * SPAN ? "smooth" : "instant" });
+  }
+
   useEffect(() => {
     const watch = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
     watch.observe(box.current!);
     return () => watch.disconnect();
   }, []);
+  // The same time stays on the screen when the window changes size or the first day is finished
+  useLayoutEffect(() => { box.current!.scrollLeft = (start - from) * scale; }, [width, from]);
+  useEffect(() => { if (width && outside(current)) moveTo(startFor(barkTime(current)), true); }, [current.id]);
+  useEffect(() => { if (width && aim) moveTo(startFor(aim.at), false); }, [aim]);
+  const middle = dayOf(start + SPAN / 2);
+  useEffect(() => onDay(middle), [middle, onDay]);
 
-  const groups = width ? group(clips, day, width) : [];
-  const around = groups.find((g) => g.includes(current)) ?? [current];
-  const parts = width ? split(around, width) : [around];
-  const at = parts.findIndex((part) => part.includes(current));
-  const part = parts[at];
-  const near = rangeOf(part);
-  const levels = width ? heights(part, near, width) : [];
-  const place = (ms: number, range: Range) => `${((ms - range.from) / (range.to - range.from)) * 100}%`;
-  const onlyEmotion = (some: Clip[]) => (some.every((clip) => clip.label) ? " only-emotion" : "");
-  const left = parts.slice(0, at).flat(), right = parts.slice(at + 1).flat();
-  // Each group sits at the middle of its barks, moved right if it would touch the one before
-  let end = -Infinity;
-  const marks = groups.map((g) => {
-    const size = g.length > 1 ? MARK + 6 + Math.min(g.length, 20) * 0.4 : MARK - 2;
-    const middle = (barkTime(g[0]) + barkTime(g.at(-1)!)) / 2;
-    const x = Math.max(((middle - day.from) / (day.to - day.from)) * width, end + size / 2 + 2);
-    end = x + size / 2;
-    return { g, size, x: Math.min(x, width) };
-  });
+  // Fingers and touchpads scroll the line by themselves. A mouse needs help
+  const drag = useRef({ on: false, moved: false, x: 0, left: 0 });
+  const [dragging, setDragging] = useState(false);
+  const press = (e: PointerEvent) => {
+    moving.current = null;
+    drag.current = { on: e.pointerType === "mouse" && e.button === 0, moved: false, x: e.clientX, left: box.current!.scrollLeft };
+  };
+  const move = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d.on) return;
+    if (!(e.buttons & 1)) return release();
+    if (!d.moved && Math.abs(e.clientX - d.x) < 5) return;
+    if (!d.moved) { d.moved = true; setDragging(true); box.current!.setPointerCapture(e.pointerId); }
+    box.current!.scrollLeft = d.left - (e.clientX - d.x);
+  };
+  const release = () => { drag.current.on = false; setDragging(false); };
+  const click = (e: MouseEvent) => { if (drag.current.moved && e.detail) e.stopPropagation(); };      // the end of a drag is not a choice
+
+  // Barks that would touch share a numbered mark. The steps are fixed, so marks stay put as barks are labelled
+  const step = STEPS.find((ms) => ms * scale >= ROOM) ?? HOUR;
+  const groups = new Map<number, Clip[]>();
+  for (const clip of clips) {
+    const at = Math.floor((barkTime(clip) - from) / step);
+    groups.set(at, [...(groups.get(at) ?? []), clip]);
+  }
+
+  // The panel for one numbered mark. It closes when the line is dragged, or when the chosen bark is somewhere else
+  const [panel, setPanel] = useState<{ from: number; start: number } | null>(null);
+  const currentFrom = from + Math.floor((barkTime(current) - from) / step) * step;
+  const inside = panel?.from === currentFrom ? groups.get((currentFrom - from) / step)! : [];
+  const open = inside.length > 1;
+  useEffect(() => { if (panel && panel.from !== currentFrom) setPanel(null); }, [currentFrom]);
+  const room = width - PANEL_SIDES;
+  const dots = arrange(inside.map((clip) => ((barkTime(clip) - currentFrom) / step) * (room - DOT)), room);
+
+  function scrolled() {
+    if (!width) return;
+    const now = from + box.current!.scrollLeft / scale;
+    setStart(now);
+    if (moving.current === null) {
+      if (panel && Math.abs(now - panel.start) * scale > 10) setPanel(null);
+    } else if (Math.abs(now - moving.current) * scale < 2) {
+      moving.current = null;
+      setPanel((p) => p && { ...p, start: now });
+    }
+  }
+  function jump(clip: Clip) {
+    setPanel(null);
+    moveTo(startFor(barkTime(clip)), true);
+  }
+  function choose(group: Clip[], groupFrom: number) {
+    if (!group.includes(current)) onChoose(group[0]);
+    setPanel(group.length < 2 || (open && groupFrom === currentFrom) ? null : { from: groupFrom, start });
+  }
+  const marks = [...groups].map(([at, group]) => {
+    const size = group.length > 1 ? 28 + Math.min(group.length, 20) * 0.3 : 22;
+    const left = place(from + at * step), right = left + step * scale;
+    const x = group.reduce((sum, clip) => sum + place(barkTime(clip)), 0) / group.length;
+    return { group, size, from: from + at * step, x: Math.min(Math.max(x, left + size / 2), right - size / 2) };
+  }).filter(({ x }) => Math.abs(x - place(start + SPAN / 2)) < 1.5 * width);
+
+  const hours: number[] = [];
+  for (let ms = Math.max(from, start - SPAN); ms <= Math.min(to, start + 2 * SPAN); ms += HOUR) hours.push(new Date(ms).setMinutes(0, 0, 0));
+
+  const before = clips.filter((clip) => outside(clip) < 0), after = clips.filter((clip) => outside(clip) > 0);
 
   return (
-    <div className="timeline" ref={box}>
-      <div className="line day" role="group" aria-label="The whole day">
-        {marks.map(({ g, size, x }) => (
-          <button key={g[0].id} className={`mark${g === around ? " chosen" : ""}${onlyEmotion(g)}`} style={{ left: x, width: size, height: size }}
-            aria-pressed={g === around} onClick={() => g !== around && onChoose(g[0])}
-            aria-label={g.length > 1 ? `${g.length} barks from ${timeOfDay(barkTime(g[0]))} to ${timeOfDay(barkTime(g.at(-1)!))}` : `Bark at ${timeOfDay(barkTime(g[0]))}`}
-            title={g.length > 1 ? `${g.length} barks, ${timeOfDay(barkTime(g[0]))} to ${timeOfDay(barkTime(g.at(-1)!))}` : timeOfDay(barkTime(g[0]))}>
-            {g.length > 1 && g.length}
-          </button>
-        ))}
+    <div className="timeline">
+      <div className={`reel${dragging ? " dragging" : ""}`} ref={box} tabIndex={0} role="group" aria-label="Barks by time. Scroll left and right for other times"
+        onScroll={scrolled} onWheel={() => { moving.current = null; }}
+        onPointerDown={press} onPointerMove={move} onPointerUp={release} onPointerCancel={release} onClickCapture={click}>
+        <div className="track" style={{ width: 2 * EDGE + (to - from) * scale }}>
+          {hours.map((ms) => {
+            const midnight = new Date(ms).getHours() === 0;
+            return <span key={ms} className={midnight ? "hour midnight" : "hour"} style={{ left: place(ms) }}>{hourName.format(ms)}{midnight && ms < to && <b>{dateName.format(ms)}</b>}</span>;
+          })}
+          {width > 0 && marks.map(({ group, size, x, from: groupFrom }) => {
+            const first = barkTime(group[0]), last = barkTime(group.at(-1)!), chosen = group.includes(current);
+            const name = group.length > 1 ? `${group.length} barks, ${timeOfDay(first)} to ${timeOfDay(last)}` : `Bark at ${exactTimeOfDay(first)}`;
+            return (
+              <button key={groupFrom} className={`mark${chosen ? " chosen" : ""}${group.every((clip) => clip.label) ? " only-emotion" : ""}`}
+                style={{ left: x, width: size, height: size }} aria-pressed={chosen} aria-expanded={group.length > 1 ? open && chosen : undefined} aria-label={name} title={name} onClick={() => choose(group, groupFrom)}>
+                {group.length > 1 && group.length}
+              </button>
+            );
+          })}
+        </div>
       </div>
-      <div className="scale">{["12 am", "6 am", "12 pm", "6 pm", "11:59 pm"].map((name, i) => <span key={name} style={{ left: `${i * 25}%` }}>{name}</span>)}</div>
-
-      {around.length > 1 && (
-        <div className="closer">
-          <p>
-            <strong>{timeOfDay(barkTime(part[0]))}{part.length > 1 && ` to ${timeOfDay(barkTime(part.at(-1)!))}`}</strong>
-            <span className="soft">{plural(part.length, "bark")}{part.length > 1 && ". Choose one to label it"}</span>
-          </p>
-          <div className="line" role="group" aria-label="Closer look" style={{ height: `${(Math.max(0, ...levels) + 1) * MARK + 12}px` }}>
-            {part.map((clip, i) => (
-              <button key={clip.id} className={`mark${clip === current ? " chosen" : ""}${together.includes(clip) ? " together" : ""}${onlyEmotion([clip])}`}
-                style={{ left: place(barkTime(clip), near), bottom: levels[i] * MARK }} aria-pressed={clip === current} onClick={() => onChoose(clip)}
+      {open && (
+        <div className="panel" role="group" aria-label="Barks in the chosen mark">
+          <i className="pointer" style={{ left: marks.find((mark) => mark.from === currentFrom)!.x - place(start) + EDGE }} />
+          <div className="row between">
+            <p><strong>{plural(inside.length, "bark")}</strong> <span className="soft">Choose one to label</span></p>
+            <button className="link" onClick={() => setPanel(null)}>Close</button>
+          </div>
+          <div className="dots" style={{ height: (Math.max(...dots.map((dot) => dot.level)) + 1) * DOT + 6 }}>
+            {inside.map((clip, i) => (
+              <button key={clip.id} className={`mark${clip === current ? " chosen" : ""}${together.includes(clip) ? " together" : ""}${clip.label ? " only-emotion" : ""}`}
+                style={{ left: dots[i].x, bottom: dots[i].level * DOT + 3 }} aria-pressed={clip === current} onClick={() => onChoose(clip)}
                 aria-label={`Bark at ${exactTimeOfDay(barkTime(clip))}${clip.label ? ", needs an emotion" : ""}`} title={exactTimeOfDay(barkTime(clip))} />
             ))}
           </div>
-          {(left.length > 0 || right.length > 0) && (
-            <div className="row between">
-              {left.length > 0 ? <button className="link" onClick={() => onChoose(left.at(-1)!)}>{left.length} earlier</button> : <span />}
-              {right.length > 0 && <button className="link" onClick={() => onChoose(right[0])}>{right.length} later</button>}
-            </div>
-          )}
+          <p className="ends soft"><span>{timeOfDay(currentFrom)}</span><span>{timeOfDay(currentFrom + step)}</span></p>
         </div>
       )}
+      <div className="beyond">
+        {before.length > 0 && <button className="link" onClick={() => jump(before.at(-1)!)}>{before.length} earlier</button>}
+        <span className="soft">Drag to see other times</span>
+        {after.length > 0 && <button className="link" onClick={() => jump(after[0])}>{after.length} later</button>}
+      </div>
     </div>
   );
 }

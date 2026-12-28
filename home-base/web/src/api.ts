@@ -69,6 +69,14 @@ export function dayName(ms: number): string {
   const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 86_400_000);
   return days === 0 ? "Today" : days === 1 ? "Yesterday" : date.format(ms);
 }
+const two = (n: number) => String(n).padStart(2, "0");
+/** "2026-12-28", as the date picker writes it */
+export const dayOf = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
+export function wholeDay(day: string) {
+  const from = new Date(`${day}T00:00`), to = new Date(from);
+  to.setDate(to.getDate() + 1);
+  return { from: from.getTime(), to: to.getTime() };
+}
 export const timeOfDay = (ms: number) => time.format(ms);
 export const exactTimeOfDay = (ms: number) => exactTime.format(ms);
 export const barkTime = (clip: Clip) => clip.started_at + clip.barks[0].t_ms;
