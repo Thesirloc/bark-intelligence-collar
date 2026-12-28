@@ -25,6 +25,7 @@ Solid teal boxes are in the prototype. Dashed amber boxes are for later.
 | [`home-base`](home-base) | Server and labelling page in Node.js and React, with setup instructions |
 | [`model-tests`](model-tests) | How the detector was chosen and trained, with raw scores for every test clip |
 | [`test-receiver`](test-receiver) | A tiny stand-in for the home base, used while building the app |
+| [`test-report`](test-report) | Measured results, with the raw data |
 | [`project-log`](project-log) | Diagrams, plans, screens, and what broke along the way |
 
 ## Try it
@@ -42,7 +43,7 @@ Solid teal boxes are in the prototype. Dashed amber boxes are for later.
 | App code | Done |
 | Base station code | Done |
 | Labelled dataset and labelling note | To do |
-| Test report with raw measurements | To do |
+| [Test report](test-report) with raw measurements | Battery done, the rest to do |
 | Failure log | To do |
 | 3-minute video | To do |
 
@@ -52,7 +53,7 @@ Nothing was bought for this prototype.
 
 | Part | Model | Paid |
 |---|---|---|
-| Collar unit | [FILL: phone model] | [FILL] |
+| Collar unit | Samsung Galaxy S10+ (SM-G975F) | [FILL] |
 | Home base | [FILL: laptop model] | [FILL] |
 
 ## Photos

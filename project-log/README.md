@@ -31,6 +31,7 @@ Solid teal boxes are in the prototype. Dashed amber boxes are for later.
 |---|---|---|
 | The detector missed quiet barks, and 5.8% of other sounds that start suddenly set it off | It had learned only from full-volume clips that were already playing | Trained it again with quiet clips and clips that start in a silent room. Two of the last three checks must now agree. False alarms fell to 2% |
 | App 1.0 crashed when the phone froze for more than about 10 s | The sound it wanted had already left the 30 s buffer | App 1.1 skips to the newest sound. It passed freezes of 3, 12 and 45 s |
+| Clips showed a GPS position that was hours old as if it were new | The app sent its last known position, however old it was | App 1.2 and the home base only accept a position from the last 30 s. Older ones are cleared from saved clips |
 | `npm install` failed on the Windows laptop | Node was too old, and npm tried to compile the database package | Asked for Node 22.14 or newer, and installed with `--ignore-scripts` |
 | "Join barks close together" on the page was confusing | It hid single barks inside groups | Replaced it with a timeline where each bark can be opened on its own |
 

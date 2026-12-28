@@ -2,7 +2,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import multer from "multer";
 import os from "node:os";
 import { needPairingCode, needSignIn, signIn, signOut } from "./auth.js";
-import { addCause, BadRequest, causes, clipsToLabel, findClips, labelHistory, saveAlert, saveClip, saveLabel, soundFile, status, undoLabels } from "./clips.js";
+import { addCause, BadRequest, causes, clearOldPositions, clipsToLabel, findClips, labelHistory, saveAlert, saveClip, saveLabel, soundFile, status, undoLabels } from "./clips.js";
 import { DATA, PORT, secrets, WEB } from "./config.js";
 import { db } from "./db.js";
 import { report, sendZip } from "./report.js";
@@ -82,6 +82,8 @@ app.use((error: any, req: Request, res: Response, next: NextFunction) => {
   if (!asked) console.error(`${req.method} ${req.path} failed:`, error);
   res.status(asked ? 400 : 500).json({ error: asked ? error.message : "Something went wrong on the home base" });
 });
+
+clearOldPositions();
 
 const server = app.listen(PORT, (error) => {
   if (error) {

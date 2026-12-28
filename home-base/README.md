@@ -79,6 +79,7 @@ Everything is saved in `data`: `barks.db`, `sound`, `motion`, and `secrets.json`
 | `sessions` | Devices that have entered the PIN |
 
 - **Updates:** a database from before emotions were added is upgraded on the first start. A copy is kept in `data/barks-before-emotions.db`.
+  App 1.1 and older could send a GPS position that was hours old. Those are cleared from saved clips once, and the motion files still hold them.
 - **Nothing is lost:** the phone deletes a clip only after this server says it is saved. A clip sent twice is stored once.
 - **Time:** the phone measures how far its clock is from this laptop's. The difference is added before saving.
 - **Privacy:** only the 20 s around a bark is stored, on this laptop only. The page is for home Wi-Fi and is not encrypted, so do not open

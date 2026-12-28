@@ -201,7 +201,7 @@ class BarkService : Service() {
             try {
                 store.add(clip.id, utc(clip.barks.first().position).toEpochMilli(), details.toString(), clip.sound)
                 clip.barks.zip(motions).forEach { (bark, motion) ->
-                    log.bark(utc(bark.position).toEpochMilli(), clip.id, bark.score, motion, place, sensors.lastFix())
+                    log.bark(utc(bark.position).toEpochMilli(), clip.id, bark.score, motion, place, sensors.fixAt(buffer.bootNs(bark.position)))
                 }
             } catch (e: IOException) {
                 Status.problem = e.message

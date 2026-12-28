@@ -76,6 +76,7 @@ To run on the Android emulator, add `-Pabis=x86_64`.
 - **A bark** is when 2 of the last 3 checks beat the cut-off. The cut-off and weights are in `app/src/main/assets/bark_layer.json`,
   made by `model-tests/8_app_layer.py`.
 - **One clock:** sound, motion and GPS are all stamped with the phone's boot clock, then turned into UTC together.
+- **GPS** is used only if it is at most 30 s old. Otherwise the clip has no position, because the dog may have moved.
 - **Nothing is lost:** a clip is deleted from the phone only after the laptop says it is saved. Each clip has its own ID, so a
   repeat is ignored.
 - **Privacy:** sound stays in memory unless there is a bark. The app sends clips over plain HTTP, and only to an address inside

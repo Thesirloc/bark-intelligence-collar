@@ -58,6 +58,8 @@ export interface Clip {
 export const soundFile = (id: string) => path.join(SOUND, `${id}.wav`);
 export const motionFile = (id: string) => path.join(MOTION, `${id}.json`);
 
+const OLDEST_FIX_MS = 30_000;
+
 const isNumber = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const isId = (x: unknown): x is string => typeof x === "string" && /^[0-9a-f-]{36}$/.test(x);
 
@@ -75,6 +77,30 @@ export function saveAlert(alert: any): void {
 }
 
 /** Saves the files first and the database row last, so a row always has its files. Returns false if it was here already. */
+/** The GPS fix closest in time to a bark. One from over 30 s before the clip may be from somewhere else, so it does not count. */
+function closestFix(gps: unknown, barkMs: number): any {
+  const away = (g: any) => Math.abs(g.t_ms - barkMs);
+  return (Array.isArray(gps) ? gps : [])
+    .filter((g: any) => isNumber(g?.lat) && isNumber(g.lon) && isNumber(g.t_ms) && g.t_ms >= -OLDEST_FIX_MS)
+    .sort((a: any, b: any) => away(a) - away(b))[0];
+}
+
+/** App 1.1 and older sent the last GPS position however old it was. Clears those once. The motion files still hold them. */
+export function clearOldPositions() {
+  if (Number(db.pragma("user_version", { simple: true })) >= 1) return;
+  const clear = db.prepare("UPDATE clips SET lat = NULL, lon = NULL, accuracy_m = NULL WHERE id = ?");
+  let cleared = 0;
+  db.transaction(() => {
+    for (const { id, barks } of db.prepare("SELECT id, barks FROM clips WHERE lat IS NOT NULL").all() as { id: string; barks: string }[]) {
+      if (!fs.existsSync(motionFile(id))) continue;
+      const { gps } = JSON.parse(fs.readFileSync(motionFile(id), "utf8"));
+      if (!closestFix(gps, JSON.parse(barks)[0].t_ms)) cleared += clear.run(id).changes;
+    }
+    db.pragma("user_version = 1");
+  })();
+  if (cleared) console.log(`Removed an out-of-date GPS position from ${cleared} ${cleared === 1 ? "clip" : "clips"}.`);
+}
+
 export function saveClip(details: any, sound: Buffer): boolean {
   if (!isId(details?.clip_id) || !isNumber(details.duration_ms)) throw new BadRequest("the clip details are incomplete");
   const barks = Array.isArray(details.barks) ? details.barks : [];
@@ -86,11 +112,7 @@ export function saveClip(details: any, sound: Buffer): boolean {
   if (db.prepare("SELECT 1 FROM clips WHERE id = ?").get(id)) return false;
   const startedAt = laptopTime(details.started_at, details.clock_offset_ms);
 
-  // The GPS fix closest in time to the first bark
-  const fixes = (Array.isArray(details.gps) ? details.gps : []).filter((g: any) => isNumber(g?.lat) && isNumber(g.lon) && isNumber(g.t_ms));
-  const away = (g: any) => Math.abs(g.t_ms - barks[0].t_ms);
-  const fix = fixes.sort((a: any, b: any) => away(a) - away(b))[0];
-
+  const fix = closestFix(details.gps, barks[0].t_ms);
   fs.writeFileSync(soundFile(id), sound);
   fs.writeFileSync(motionFile(id), JSON.stringify({ gyro: details.gyro, accel: details.accel, gps: details.gps }));
   db.prepare(`INSERT INTO clips VALUES

@@ -20,6 +20,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 private const val KEEP_NS = 40_000_000_000L     // 40 s, a little more than the sound buffer
+private const val FRESH_NS = 30_000_000_000L    // an older GPS fix may be from somewhere else
 
 /** The last 40 s of motion and GPS, on the same clock as the sound. */
 class SensorLog(context: Context, private val onLocation: (Location) -> Unit) {
@@ -56,9 +57,9 @@ class SensorLog(context: Context, private val onLocation: (Location) -> Unit) {
     fun gyroJson(startNs: Long, endNs: Long) = gyro.json(startNs, endNs)
     fun accelJson(startNs: Long, endNs: Long) = accel.json(startNs, endNs)
 
-    /** GPS fixes during the clip, plus the last one before it. t_ms is negative for that one. */
+    /** GPS fixes during the clip, plus one from up to 30 s before it. t_ms is negative for that one. */
     fun gpsJson(startNs: Long, endNs: Long): JSONArray = synchronized(fixes) {
-        val before = fixes.lastOrNull { it.elapsedRealtimeNanos < startNs }
+        val before = fixes.lastOrNull { it.elapsedRealtimeNanos in startNs - FRESH_NS until startNs }
         val during = fixes.filter { it.elapsedRealtimeNanos in startNs..endNs }
         JSONArray((listOfNotNull(before) + during).map {
             JSONObject().put("t_ms", (it.elapsedRealtimeNanos - startNs) / 1_000_000)
@@ -67,7 +68,10 @@ class SensorLog(context: Context, private val onLocation: (Location) -> Unit) {
         })
     }
 
-    fun lastFix(): Location? = synchronized(fixes) { fixes.lastOrNull() }
+    /** The fix closest to a moment, or null if none is within 30 s. */
+    fun fixAt(atNs: Long): Location? = synchronized(fixes) {
+        fixes.minByOrNull { abs(it.elapsedRealtimeNanos - atNs) }?.takeIf { abs(it.elapsedRealtimeNanos - atNs) <= FRESH_NS }
+    }
 
     /**
      * What the dog was doing in the 2 s before and after a moment.
