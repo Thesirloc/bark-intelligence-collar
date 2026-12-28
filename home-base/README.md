@@ -38,12 +38,23 @@ It copies everything from `..\test-receiver\received`. Clips that are already he
 
 ## Label clips
 
-- Press a cause to save it and move on. **Add more** adds extra causes or a note, and **Undo** takes it back.
-- On a laptop, keys **1 to 7** choose a cause and **Space** plays the sound.
-- **Join barks close together** labels barks less than 2 minutes apart in one go. Turn it off when you play test sounds one after
-  another, because each one has its own cause.
+**To label** shows one day at a time, as a line from 12 am to 11:59 pm.
 
-**Report** has the charts and the ZIP of labelled clips. The ZIP holds `clips.csv`, the sound, the motion data and every label ever given.
+1. Pick a day. The arrows jump to days with barks waiting.
+2. Choose a mark on the line. A number means several barks close together, and a second line below shows each one.
+3. Play the clip and read its details.
+4. Choose what caused it, and every emotion that fits. **Add new cause** adds your own.
+5. Press **Save and go to next**. The bark leaves the line, and **Undo** brings it back.
+
+- **Use the same label for the other barks within 2 minutes** saves time when the dog barks again and again.
+- On a laptop, keys **1 to 9** choose a cause, **Space** plays the sound and **Enter** saves.
+- A hollow mark was labelled before emotions were added. It only needs an emotion.
+- **CCTV snapshot** and **Video footage** are marked "Coming soon". They will help the owner remember what happened.
+
+Emotions are what the person hears in the bark, not proof of what the dog felt. They are collected so a later version can learn from them.
+
+**All clips** finds any clip by cause, emotion or date, and changes its label. **Report** has the charts and the ZIP of labelled clips. The ZIP
+holds `clips.csv` with a 1 or 0 column for each emotion, the sound, the motion data and every label ever given.
 
 ## How it works
 
@@ -62,9 +73,11 @@ Everything is saved in `data`: `barks.db`, `sound`, `motion`, and `secrets.json`
 |---|---|
 | `alerts` | Each bark, the moment the phone hears it |
 | `clips` | Time, length, place, GPS, motion, bark times and sounds heard nearby |
-| `labels` | Main cause, extra causes, note, who and when. A changed label is a new row, so the history stays |
+| `labels` | Main cause, extra causes, emotions, note, who and when. A changed label is a new row, so the history stays |
+| `own_causes` | Causes the owner added |
 | `sessions` | Devices that have entered the PIN |
 
+- **Updates:** a database from before emotions were added is upgraded on the first start. A copy is kept in `data/barks-before-emotions.db`.
 - **Nothing is lost:** the phone deletes a clip only after this server says it is saved. A clip sent twice is stored once.
 - **Time:** the phone measures how far its clock is from this laptop's. The difference is added before saving.
 - **Privacy:** only the 20 s around a bark is stored, on this laptop only. The page is for home Wi-Fi and is not encrypted, so do not open

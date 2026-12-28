@@ -3,6 +3,7 @@ import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AllClips } from "./AllClips";
 import { ApiError, call, type Status } from "./api";
+import { CausesProvider } from "./causes";
 import { ReportPage } from "./ReportPage";
 import { SignIn } from "./SignIn";
 import "./style.css";
@@ -45,13 +46,14 @@ function App() {
   if (name === null) return <SignIn onDone={setName} />;
   if (name === undefined) return error ? <main><p className="error">{error}</p></main> : null;
 
+  const waiting = (status?.to_label ?? 0) + (status?.need_emotion ?? 0);
   return (
-    <>
+    <CausesProvider ownCauses={status?.own_causes} onError={onError}>
       <nav aria-label="Pages">
         <img src="/icon.svg" alt="Bark Collar" width="32" height="32" />
         {(Object.keys(PAGES) as Page[]).map((p) => (
           <a key={p} href={`#${p}`} aria-current={page === p ? "page" : undefined}>
-            {PAGES[p]}{p === "label" && !!status?.to_label && <span className="count" aria-label={`${status.to_label} clips`}>{status.to_label}</span>}
+            {PAGES[p]}{p === "label" && waiting > 0 && <span className="count" aria-label={`${waiting} barks`}>{waiting}</span>}
           </a>
         ))}
         <button className="who" onClick={() => call("/sign-out", {}).then(() => setName(null), onError)}>{name}<span>Sign out</span></button>
@@ -60,7 +62,7 @@ function App() {
       {page === "label" && <ToLabel status={status} onChange={refresh} onError={onError} />}
       {page === "clips" && <AllClips status={status} onChange={refresh} onError={onError} />}
       {page === "report" && <ReportPage status={status} onError={onError} />}
-    </>
+    </CausesProvider>
   );
 }
 

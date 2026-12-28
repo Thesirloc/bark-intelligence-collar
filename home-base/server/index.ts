@@ -2,7 +2,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import multer from "multer";
 import os from "node:os";
 import { needPairingCode, needSignIn, signIn, signOut } from "./auth.js";
-import { BadRequest, clipsToLabel, findClips, labelHistory, saveAlert, saveClip, saveLabel, soundFile, status, undoLabels } from "./clips.js";
+import { addCause, BadRequest, causes, clipsToLabel, findClips, labelHistory, saveAlert, saveClip, saveLabel, soundFile, status, undoLabels } from "./clips.js";
 import { DATA, PORT, secrets, WEB } from "./config.js";
 import { db } from "./db.js";
 import { report, sendZip } from "./report.js";
@@ -50,14 +50,17 @@ api.use((_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 
 api.get("/me", (_req, res) => void res.json({ name: res.locals.name }));
 api.get("/status", (_req, res) => void res.json(status()));
-api.get("/to-label", (req, res) => void res.json(clipsToLabel(req.query.join === "1")));
+api.get("/causes", (_req, res) => void res.json(causes()));
+api.post("/causes", (req, res) => void res.json(addCause(req.body, res.locals.name)));
+api.get("/to-label", (_req, res) => void res.json(clipsToLabel()));
 api.get("/clips", (req, res) => {
   const day = (value: unknown, end: boolean) => {
     const time = value ? new Date(`${value}T${end ? "23:59:59.999" : "00:00:00"}`).getTime() : end ? Number.MAX_SAFE_INTEGER : 0;
     if (Number.isNaN(time)) throw new BadRequest("the date is wrong");
     return time;
   };
-  res.json(findClips(String(req.query.cause ?? ""), day(req.query.from, false), day(req.query.to, true), Math.max(0, Number(req.query.offset) || 0)));
+  const { cause = "", emotion = "", from, to, offset } = req.query;
+  res.json(findClips(String(cause), String(emotion), day(from, false), day(to, true), Math.max(0, Number(offset) || 0)));
 });
 api.get("/clips/:id/sound", (req, res, next) => {
   if (!db.prepare("SELECT 1 FROM clips WHERE id = ?").get(req.params.id)) return void res.status(404).json({ error: "That clip is not here" });

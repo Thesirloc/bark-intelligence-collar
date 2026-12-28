@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { barkTime, call, CAUSE_KEYS, CAUSES, type Clip, dayName, type Label, plural, type Status, timeOfDay } from "./api";
+import { barkTime, call, type Clip, dayName, type Draft, EMOTION_KEYS, EMOTIONS, type Label, plural, type Status, timeOfDay } from "./api";
+import { useCauses, useDescribe } from "./causes";
 import { ClipFacts } from "./ClipFacts";
-import { type Draft, LabelForm } from "./LabelForm";
+import { LabelForm } from "./LabelForm";
 import { Player } from "./Player";
 
-const describe = (label: Pick<Label, "cause" | "extras">) => [label.cause, ...label.extras].map((c, i) => (i ? CAUSES[c].toLowerCase() : CAUSES[c])).join(", with ");
-
 function Details({ clip, onSaved, onError }: { clip: Clip; onSaved: () => void; onError: (e: unknown) => void }) {
+  const describe = useDescribe();
   const [editing, setEditing] = useState(false);
   const [history, setHistory] = useState<(Label & { id: number })[]>([]);
   useEffect(() => { call<(Label & { id: number })[]>(`/clips/${clip.id}/history`).then(setHistory, onError); }, [clip.id, clip.label?.labelled_at, onError]);
@@ -23,7 +23,7 @@ function Details({ clip, onSaved, onError }: { clip: Clip; onSaved: () => void; 
     <div className="details">
       <Player clip={clip} />
       <ClipFacts clip={clip} />
-      {editing ? <LabelForm label={clip.label} onSave={save} onCancel={() => setEditing(false)} />
+      {editing ? <LabelForm label={clip.label} onSave={save} onError={onError} saveText="Save label"><button type="button" className="quiet" onClick={() => setEditing(false)}>Cancel</button></LabelForm>
         : <button className="quiet" onClick={() => setEditing(true)}>{clip.label ? "Change label" : "Add label"}</button>}
       {history.length > 0 && !editing && (
         <ul className="history">
@@ -35,15 +35,18 @@ function Details({ clip, onSaved, onError }: { clip: Clip; onSaved: () => void; 
 }
 
 export function AllClips({ status, onChange, onError }: { status: Status | null; onChange: () => void; onError: (e: unknown) => void }) {
+  const causes = useCauses();
+  const describe = useDescribe();
   const [cause, setCause] = useState("");
+  const [emotion, setEmotion] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [found, setFound] = useState<{ total: number; clips: Clip[] } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback((offset: number) =>
-    call<{ total: number; clips: Clip[] }>(`/clips?${new URLSearchParams({ cause, from, to, offset: String(offset) })}`)
-      .then((more) => setFound((old) => (offset && old ? { total: more.total, clips: [...old.clips, ...more.clips] } : more)), onError), [cause, from, to, onError]);
+    call<{ total: number; clips: Clip[] }>(`/clips?${new URLSearchParams({ cause, emotion, from, to, offset: String(offset) })}`)
+      .then((more) => setFound((old) => (offset && old ? { total: more.total, clips: [...old.clips, ...more.clips] } : more)), onError), [cause, emotion, from, to, onError]);
   useEffect(() => { void load(0); }, [load, status?.clips]);
 
   let day = "";
@@ -55,7 +58,14 @@ export function AllClips({ status, onChange, onError }: { status: Status | null;
           <select value={cause} onChange={(e) => setCause(e.target.value)}>
             <option value="">All</option>
             <option value="none">No label yet</option>
-            {CAUSE_KEYS.map((c) => <option key={c} value={c}>{CAUSES[c]}</option>)}
+            {causes.list.map(({ key, name }) => <option key={key} value={key}>{name}</option>)}
+          </select>
+        </label>
+        <label>Emotion
+          <select value={emotion} onChange={(e) => setEmotion(e.target.value)}>
+            <option value="">All</option>
+            <option value="none">Not chosen yet</option>
+            {EMOTION_KEYS.map((key) => <option key={key} value={key}>{EMOTIONS[key]}</option>)}
           </select>
         </label>
         <label>From <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
@@ -63,7 +73,7 @@ export function AllClips({ status, onChange, onError }: { status: Status | null;
         {found && <span className="soft">{plural(found.total, "clip")}</span>}
       </div>
 
-      {found?.total === 0 && <p className="empty">{cause || from || to ? "No clips match. Try a wider date range or another cause." : "No clips have arrived yet."}</p>}
+      {found?.total === 0 && <p className="empty">{cause || emotion || from || to ? "No clips match. Try a wider date range, or another cause or emotion." : "No clips have arrived yet."}</p>}
       <ul className="clips">
         {found?.clips.map((clip) => {
           const name = dayName(barkTime(clip));

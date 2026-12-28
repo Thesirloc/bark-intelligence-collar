@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
-import { call, CAUSES, plural, type Report, type Status } from "./api";
+import { call, EMOTIONS, plural, type Report, type Status } from "./api";
+import { useCauses } from "./causes";
 import { Bars, Columns } from "./Charts";
 
 const hourName = (h: number) => new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(new Date(2026, 0, 1, h));
 const dayText = (day: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(undefined, options).format(new Date(`${day}T12:00`));
 
 export function ReportPage({ status, onError }: { status: Status | null; onError: (e: unknown) => void }) {
+  const causes = useCauses();
   const [report, setReport] = useState<Report | null>(null);
-  useEffect(() => { call<Report>("/report").then(setReport, onError); }, [status?.clips, status?.to_label, onError]);
+  useEffect(() => { call<Report>("/report").then(setReport, onError); }, [status?.clips, status?.to_label, status?.need_emotion, status?.own_causes, onError]);
   if (!report) return null;
 
   const wrong = report.causes.find((c) => c.cause === "not_a_bark")!.count;
@@ -28,8 +30,14 @@ export function ReportPage({ status, onError }: { status: Status | null; onError
           <section>
             <h2>What caused the barks</h2>
             <p className="soft">Labelled clips, by main cause</p>
-            <Bars heading="Cause" points={report.causes.map((c) => ({ name: CAUSES[c.cause], count: c.count, detail: c.also ? `Also an extra cause in ${c.also} more` : undefined }))} />
+            <Bars heading="Cause" points={report.causes.map((c) => ({ name: causes.name(c.cause), count: c.count, detail: c.also ? `Also an extra cause in ${c.also} more` : undefined }))} />
             {sure > 0 && <p className="finding">{wrong} of {plural(sure, "clip")} ({Math.round((wrong / sure) * 100)}%) turned out not to be a bark. Clips marked “not sure” are not counted.</p>}
+          </section>
+          <section>
+            <h2>How the dog sounded</h2>
+            <p className="soft">Clips with an emotion. One clip can have several</p>
+            {report.with_emotion ? <Bars heading="Emotion" points={report.emotions.map((e) => ({ name: EMOTIONS[e.emotion], count: e.count }))} />
+              : <p className="empty">This fills in once you add emotions on the To label page.</p>}
           </section>
           <section>
             <h2>Time of day</h2>

@@ -1,123 +1,137 @@
-import { useCallback, useEffect, useState } from "react";
-import { barkTime, call, type Cause, CAUSE_KEYS, CAUSES, type Clip, dayName, plural, type Status, timeOfDay } from "./api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { barkTime, call, type Clip, dayName, type Draft, exactTimeOfDay, plural, type Status } from "./api";
+import { useDescribe } from "./causes";
 import { ClipFacts } from "./ClipFacts";
-import { type Draft, LabelForm } from "./LabelForm";
+import { ComingSoon } from "./ComingSoon";
+import { LabelForm } from "./LabelForm";
 import { Player } from "./Player";
+import { Timeline } from "./Timeline";
 
-const JOIN = "join-barks";
-const readJoin = () => { try { return localStorage.getItem(JOIN) !== "0"; } catch { return true; } };
+const NEAR = 120_000;       // barks this close can share a label
 
-interface Saved { ids: number[]; clips: Clip[]; draft: Draft }
+const two = (n: number) => String(n).padStart(2, "0");
+const dayOf = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
+const longDay = (day: string) => new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${day}T12:00`));
+function wholeDay(day: string) {
+  const from = new Date(`${day}T00:00`), to = new Date(from);
+  to.setDate(to.getDate() + 1);
+  return { from: from.getTime(), to: to.getTime() };
+}
 
 export function ToLabel({ status, onChange, onError }: { status: Status | null; onChange: () => void; onError: (e: unknown) => void }) {
-  const [join, setJoin] = useState(readJoin);
-  const [items, setItems] = useState<Clip[][] | null>(null);
-  const [current, setCurrent] = useState<string | null>(null);    // stays put when new clips arrive
-  const [heard, setHeard] = useState(0);
-  const [saved, setSaved] = useState<Saved | null>(null);
-  const [editing, setEditing] = useState<Saved | null>(null);
+  const describe = useDescribe();
+  const [clips, setClips] = useState<Clip[] | null>(null);        // every clip waiting, oldest first
+  const [day, setDay] = useState("");
+  const [chosen, setChosen] = useState("");                       // stays put when new clips arrive
+  const [shareLabel, setShareLabel] = useState(false);
+  const [saved, setSaved] = useState<{ ids: number[]; first: Clip; count: number; draft: Draft } | null>(null);
   const [saving, setSaving] = useState(false);
+  const article = useRef<HTMLElement>(null);
 
-  const load = useCallback(() => call<Clip[][]>(`/to-label?join=${join ? 1 : 0}`).then(setItems, onError), [join, onError]);
-  useEffect(() => { void load(); }, [load, status?.clips, status?.to_label]);
+  const load = useCallback(() => call<Clip[]>("/to-label").then(setClips, onError), [onError]);
+  useEffect(() => { void load(); }, [load, status?.clips, status?.to_label, status?.need_emotion]);
 
-  const at = Math.max(0, items?.findIndex((clips) => clips.some((c) => c.id === current)) ?? 0);
-  const item = items?.[at];
-  const itemId = item?.[0].id ?? null;
-  useEffect(() => { setCurrent(itemId); setHeard(0); }, [itemId]);
+  const days = useMemo(() => [...new Set(clips?.map((clip) => dayOf(barkTime(clip))))], [clips]);
+  const shownDay = day || days.at(-1) || dayOf(Date.now());
+  const today = useMemo(() => clips?.filter((clip) => dayOf(barkTime(clip)) === shownDay) ?? [], [clips, shownDay]);
+  const current = today.find((clip) => clip.id === chosen) ?? today[0];
+  // Close barks can share a label, but only with barks that are waiting for the same thing
+  const near = current ? today.filter((clip) => clip !== current && Math.abs(barkTime(clip) - barkTime(current)) <= NEAR && clip.label?.cause === current.label?.cause) : [];
+  useEffect(() => { setChosen(current?.id ?? ""); setShareLabel(false); }, [current?.id]);
 
-  async function save(clips: Clip[], draft: Draft) {
-    if (saving) return;
+  // After saving, the next bark starts at the top of the screen
+  useEffect(() => {
+    if (saved && article.current && article.current.getBoundingClientRect().top < 0) article.current.scrollIntoView();
+  }, [saved]);
+
+  const goTo = (to: string | undefined) => { if (to) { setDay(to); setChosen(""); } };
+
+  async function save(draft: Draft) {
+    if (saving || !current) return;
     setSaving(true);
+    const done = shareLabel ? [current, ...near] : [current];
     try {
-      const { ids } = await call<{ ids: number[] }>("/labels", { clip_ids: clips.map((c) => c.id), ...draft });
-      setSaved({ ids, clips, draft });
-      setEditing(null);
-      const left = items!.map((i) => i.filter((c) => !clips.some((done) => done.id === c.id))).filter((i) => i.length);
-      setCurrent((items![at + 1] ?? items![at - 1])?.[0].id ?? null);
-      setItems(left);
+      const { ids } = await call<{ ids: number[] }>("/labels", { clip_ids: done.map((clip) => clip.id), ...draft });
+      const left = today.filter((clip) => !done.includes(clip));
+      setSaved({ ids, first: current, count: done.length, draft });
+      setDay(shownDay);
+      setChosen((left.find((clip) => barkTime(clip) > barkTime(current)) ?? left.at(-1))?.id ?? "");
+      setClips(clips!.filter((clip) => !done.includes(clip)));
       onChange();
     } catch (e) { onError(e); } finally { setSaving(false); }
   }
-  const tap = (cause: Cause) => item && save(item, { cause, extras: [], note: "" });
 
   async function undo() {
     if (!saved) return;
     try {
       await call("/labels/undo", { ids: saved.ids });
-      setCurrent(saved.clips[0].id);
-      setSaved(null);
       await load();
+      setDay(dayOf(barkTime(saved.first)));
+      setChosen(saved.first.id);
+      setSaved(null);
       onChange();
     } catch (e) { onError(e); }
   }
 
-  useEffect(() => {
-    const press = (e: KeyboardEvent) => {
-      if (editing || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).matches("input:not([type=range], [type=checkbox]), textarea, select")) return;
-      const cause = CAUSE_KEYS[Number(e.key) - 1];
-      if (cause) void tap(cause);
-    };
-    addEventListener("keydown", press);
-    return () => removeEventListener("keydown", press);
-  });
+  if (!clips) return null;
+  const fresh = clips.filter((clip) => !clip.label).length;
+  const old = clips.length - fresh;
+  const earlier = days.filter((d) => d < shownDay).at(-1);
+  const later = days.find((d) => d > shownDay);
 
-  if (!items) return null;
-
-  if (editing) {
-    return (
-      <main className="narrow">
-        <h1>Add to this label</h1>
-        <p className="facts">{dayName(barkTime(editing.clips[0]))} at {timeOfDay(barkTime(editing.clips[0]))}</p>
-        <Player clip={editing.clips[0]} />
-        <LabelForm label={editing.draft} onSave={(draft) => save(editing.clips, draft)} onCancel={() => setEditing(null)} />
-      </main>
-    );
-  }
-
-  const clip = item?.[Math.min(heard, item.length - 1)];
   return (
-    <main className="narrow">
+    <main>
       <div className="top">
-        <h1>{items.length ? `${items.flat().length} to label` : "Nothing to label"}</h1>
-        <label className="switch">
-          <input type="checkbox" checked={join} onChange={(e) => { setJoin(e.target.checked); try { localStorage.setItem(JOIN, e.target.checked ? "1" : "0"); } catch { /* private window */ } }} />
-          <span>Join barks close together{join && items.length < items.flat().length && ` (${plural(items.length, "group")})`}</span>
-        </label>
+        <div>
+          <h1>{clips.length ? `${plural(clips.length, "bark")} to label` : "Nothing to label"}</h1>
+          {old > 0 && <p className="soft">{fresh ? `${fresh} new, and ${old} that only need` : `${old === 1 ? "It only needs" : "They only need"}`} an emotion</p>}
+        </div>
+        {clips.length > 0 && (
+          <div className="day-picker">
+            <button className="quiet" disabled={!earlier} onClick={() => goTo(earlier)} aria-label="Earlier day with barks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+            <input type="date" aria-label="Day" value={shownDay} max={dayOf(Date.now())} onChange={(e) => goTo(e.target.value)} />
+            <button className="quiet" disabled={!later} onClick={() => goTo(later)} aria-label="Later day with barks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+          </div>
+        )}
       </div>
 
       {!!status?.on_the_way && <p className="coming" role="status">{status.on_the_way === 1 ? "A bark was just heard. Its clip is" : `${status.on_the_way} barks were just heard. Their clips are`} on the way.</p>}
 
-      {item && clip ? (
-        <article>
-          <h2>{dayName(barkTime(item[0]))}, {timeOfDay(barkTime(item[0]))}{item.length > 1 && ` to ${timeOfDay(barkTime(item.at(-1)!))}`}</h2>
-          {item.length > 1 && (
-            <div className="parts" role="group" aria-label="Clips in this item">
-              <span className="soft">{plural(item.length, "clip")}, labelled together:</span>
-              {item.map((c, i) => <button key={c.id} aria-pressed={c === clip} onClick={() => setHeard(i)}>{timeOfDay(barkTime(c))}</button>)}
-            </div>
+      {clips.length === 0 && <p className="empty">{status?.clips ? "Every clip has a label. " : "No clips have arrived yet. Start listening in the Bark Collar app. "}New ones show up here by themselves.</p>}
+
+      {clips.length > 0 && (
+        <section className="day-box">
+          <h2>{longDay(shownDay)} <span className="soft">{today.length ? `${today.length} waiting` : "Nothing waiting"}</span></h2>
+          {current ? <Timeline clips={today} day={wholeDay(shownDay)} current={current} together={shareLabel ? near : []} onChoose={(clip) => setChosen(clip.id)} /> : (
+            <div className="row">{[earlier, later].map((d) => d && <button key={d} className="quiet" onClick={() => goTo(d)}>Go to {longDay(d)}</button>)}</div>
           )}
-          <Player clip={clip} shortcut />
-          <ClipFacts clip={clip} />
-          <h3>What caused it?</h3>
-          <div className="causes">
-            {CAUSE_KEYS.map((c, i) => <button key={c} className={c} disabled={saving} onClick={() => tap(c)}><kbd>{i + 1}</kbd>{CAUSES[c]}</button>)}
+          {today.some((clip) => clip.label) && <p className="key"><i className="new" /> New <i className="hollow" /> Only needs an emotion</p>}
+        </section>
+      )}
+
+      {current && (
+        <article key={current.id} ref={article}>
+          <h2>Bark at {exactTimeOfDay(barkTime(current))}</h2>
+          <Player clip={current} shortcut />
+          <div className="about">
+            <ClipFacts clip={current} />
+            <ComingSoon />
           </div>
-          {items.length > 1 && (
-            <div className="row between">
-              <button className="quiet" disabled={at === 0} onClick={() => setCurrent(items[at - 1][0].id)}>Newer</button>
-              <button className="quiet" disabled={at === items.length - 1} onClick={() => setCurrent(items[at + 1][0].id)}>Skip for now</button>
-            </div>
-          )}
+          {current.label && <p className="coming">You already chose a cause for this bark. Add how the dog sounded, then save.</p>}
+          <LabelForm label={current.label} onSave={save} onError={onError} saveText={saving ? "Saving" : "Save and go to next"} shortcuts>
+            {near.length > 0 && (
+              <label className="share">
+                <input type="checkbox" checked={shareLabel} onChange={(e) => setShareLabel(e.target.checked)} />
+                <span>Use the same label for the {near.length === 1 ? "other bark" : `${near.length} other barks`} within 2 minutes</span>
+              </label>
+            )}
+          </LabelForm>
         </article>
-      ) : (
-        <p className="empty">{status?.clips ? "Every clip has a label. " : "No clips have arrived yet. Start listening in the Bark Collar app. "}New ones show up here by themselves.</p>
       )}
 
       {saved && (
         <div className="toast" role="status">
-          <span>Saved as {CAUSES[saved.draft.cause].toLowerCase()}</span>
-          <button onClick={() => { setEditing(saved); setSaved(null); }}>Add more</button>
+          <span>{saved.count > 1 ? `${saved.count} barks saved` : "Saved"}: {describe(saved.draft)}</span>
           <button onClick={undo}>Undo</button>
         </div>
       )}

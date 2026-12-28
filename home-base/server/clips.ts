@@ -5,8 +5,40 @@ import { db } from "./db.js";
 
 export class BadRequest extends Error {}
 
-export const CAUSES = ["doorbell", "person", "another_dog", "play", "left_alone", "not_a_bark", "not_sure"] as const;
-export type Cause = (typeof CAUSES)[number];
+const BUILT_IN = {
+  doorbell: "Doorbell",
+  person: "Person",
+  another_dog: "Another dog",
+  play: "Playing",
+  left_alone: "Left alone",
+};
+const NO_CAUSE = { not_a_bark: "Not a bark", not_sure: "Not sure" };
+
+export const EMOTIONS = ["alert", "aggressive", "fearful", "distressed", "excited", "frustrated", "lonely", "playful", "happy", "cant_tell"];
+
+export interface Cause { key: string; name: string }
+
+/** Built-in causes, then the owner's own, then "not a bark" and "not sure". */
+export function causes(): Cause[] {
+  const list = (names: Record<string, string>) => Object.entries(names).map(([key, name]) => ({ key, name }));
+  return [...list(BUILT_IN), ...db.prepare("SELECT key, name FROM own_causes ORDER BY added_at").all() as Cause[], ...list(NO_CAUSE)];
+}
+
+export function addCause(body: any, by: string): Cause {
+  const name = String(body?.name ?? "").trim().replace(/\s+/g, " ");
+  if (!name || name.length > 30) throw new BadRequest("Give the new cause a name of up to 30 letters");
+  const all = causes();
+  const same = all.find((cause) => cause.name.toLowerCase() === name.toLowerCase());
+  if (same) return same;
+  // The key goes into the download, so make it readable: "Garbage truck" becomes garbage_truck
+  const plain = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "cause";
+  let key = plain;
+  for (let n = 2; key === "none" || all.some((cause) => cause.key === key); n++) key = `${plain}_${n}`;
+  db.prepare("INSERT INTO own_causes VALUES (?, ?, ?, ?)").run(key, name, by, Date.now());
+  return { key, name };
+}
+
+export interface Label { cause: string; extras: string[]; emotions: string[]; note: string; labelled_by: string; labelled_at: number }
 
 export interface Clip {
   id: string;
@@ -20,7 +52,7 @@ export interface Clip {
   score: number;
   barks: { t_ms: number; score: number; motion: string }[];
   hints: { t_ms: number; name: string; score: number }[];
-  label: { cause: Cause; extras: Cause[]; note: string; labelled_by: string; labelled_at: number } | null;
+  label: Label | null;
 }
 
 export const soundFile = (id: string) => path.join(SOUND, `${id}.wav`);
@@ -81,60 +113,62 @@ export function saveClip(details: any, sound: Buffer): boolean {
   return true;
 }
 
-const SELECT = `SELECT c.*, l.cause, l.extras, l.note, l.labelled_by, l.labelled_at
+const SELECT = `SELECT c.*, l.cause, l.extras, l.emotions, l.note, l.labelled_by, l.labelled_at
   FROM clips c LEFT JOIN newest_labels l ON l.clip_id = c.id`;
 
 function toClip(row: any): Clip {
-  const { cause, extras, note, labelled_by, labelled_at, device_id, received_at, ...clip } = row;
+  const { cause, extras, emotions, note, labelled_by, labelled_at, device_id, received_at, ...clip } = row;
   return {
     ...clip,
     barks: JSON.parse(clip.barks),
     hints: JSON.parse(clip.hints),
-    label: cause ? { cause, extras: JSON.parse(extras), note, labelled_by, labelled_at } : null,
+    label: cause ? { cause, extras: JSON.parse(extras), emotions: JSON.parse(emotions), note, labelled_by, labelled_at } : null,
   };
 }
 
 export const allClips = (): Clip[] => db.prepare(`${SELECT} ORDER BY c.started_at`).all().map(toClip);
 
-/** Clips with no label, newest first. Barks less than 2 minutes apart can be joined into one item. */
-export function clipsToLabel(join: boolean): Clip[][] {
-  const items: Clip[][] = [];
-  let lastEnd = -Infinity;
-  for (const clip of allClips()) {
-    if (join && clip.started_at - lastEnd < 120_000) items.at(-1)!.push(clip);
-    else items.push([clip]);
-    lastEnd = Math.max(lastEnd, clip.started_at + clip.duration_ms);
-  }
-  return items.map((item) => item.filter((clip) => !clip.label)).filter((item) => item.length).reverse();
-}
+/** Labels from before emotions were added have none. "Not a bark" never needs one. */
+const NEEDS_EMOTION = "(l.cause IS NOT NULL AND l.cause != 'not_a_bark' AND l.emotions = '[]')";
+
+/** Clips with no label, or with no emotion yet, oldest first. */
+export const clipsToLabel = (): Clip[] =>
+  db.prepare(`${SELECT} WHERE l.cause IS NULL OR ${NEEDS_EMOTION} ORDER BY c.started_at`).all().map(toClip);
 
 const PAGE = 50;
 
-/** Filters by cause ("" for all, "none" for unlabelled) and by time, newest first. */
-export function findClips(cause: string, from: number, to: number, offset: number) {
+/** Filters by cause and emotion ("" for all, "none" for not set yet) and by time, newest first. */
+export function findClips(cause: string, emotion: string, from: number, to: number, offset: number) {
   const where = `WHERE c.started_at BETWEEN @from AND @to
-    AND (@cause = '' OR l.cause = @cause OR (@cause = 'none' AND l.cause IS NULL))`;
-  const values = { cause, from, to };
+    AND (@cause = '' OR l.cause = @cause OR (@cause = 'none' AND l.cause IS NULL))
+    AND (@emotion = '' OR instr(l.emotions, '"' || @emotion || '"') OR (@emotion = 'none' AND ${NEEDS_EMOTION}))`;
+  const values = { cause, emotion, from, to };
   const total = db.prepare(`SELECT COUNT(*) FROM clips c LEFT JOIN newest_labels l ON l.clip_id = c.id ${where}`).pluck().get(values) as number;
   const clips = db.prepare(`${SELECT} ${where} ORDER BY c.started_at DESC LIMIT ${PAGE} OFFSET @offset`).all({ ...values, offset }).map(toClip);
   return { total, clips };
 }
 
-export const labelHistory = (clipId: string) =>
-  db.prepare("SELECT id, cause, extras, note, labelled_by, labelled_at FROM labels WHERE clip_id = ? ORDER BY id DESC").all(clipId)
-    .map((row: any) => ({ ...row, extras: JSON.parse(row.extras) }));
+export const labelHistory = (clipId: string): (Label & { id: number })[] =>
+  db.prepare("SELECT id, cause, extras, emotions, note, labelled_by, labelled_at FROM labels WHERE clip_id = ? ORDER BY id DESC").all(clipId)
+    .map((row: any) => ({ ...row, extras: JSON.parse(row.extras), emotions: JSON.parse(row.emotions) }));
 
 export function saveLabel(body: any, by: string): number[] {
-  const { clip_ids: ids, cause, extras = [], note = "" } = body ?? {};
-  const isCause = (x: unknown): x is Cause => CAUSES.includes(x as Cause);
-  if (!Array.isArray(ids) || !ids.length || ids.length > 500 || !ids.every(isId)) throw new BadRequest("no clips were chosen");
-  if (!isCause(cause) || !Array.isArray(extras) || !extras.every(isCause)) throw new BadRequest("that cause is not on the list");
-  if (typeof note !== "string" || note.length > 500) throw new BadRequest("the note is longer than 500 letters");
-  const known = db.prepare("SELECT 1 FROM clips WHERE id = ?");
-  if (!ids.every((id) => known.get(id))) throw new BadRequest("one of those clips is not here");
-  const others = JSON.stringify([...new Set(extras)].filter((extra) => extra !== cause));
-  const insert = db.prepare("INSERT INTO labels (clip_id, cause, extras, note, labelled_by, labelled_at) VALUES (?, ?, ?, ?, ?, ?)");
-  return db.transaction(() => ids.map((id) => Number(insert.run(id, cause, others, note.trim(), by, Date.now()).lastInsertRowid)))();
+  const { clip_ids: ids, cause, extras = [], emotions = [], note = "" } = body ?? {};
+  const known = new Set(causes().map((c) => c.key));
+  if (!Array.isArray(ids) || !ids.length || ids.length > 500 || !ids.every(isId)) throw new BadRequest("No clips were chosen");
+  if (!known.has(cause) || !Array.isArray(extras) || !extras.every((x) => known.has(x) && !(x in NO_CAUSE))) throw new BadRequest("That cause is not on the list");
+  if (!Array.isArray(emotions) || !emotions.every((x) => EMOTIONS.includes(x))) throw new BadRequest("That emotion is not on the list");
+  if (cause !== "not_a_bark" && !emotions.length) throw new BadRequest("Choose at least one emotion, or \"Can't tell\"");
+  if (emotions.includes("cant_tell") && emotions.length > 1) throw new BadRequest("\"Can't tell\" cannot go with another emotion");
+  if (typeof note !== "string" || note.length > 500) throw new BadRequest("The note is longer than 500 letters");
+  const clip = db.prepare("SELECT 1 FROM clips WHERE id = ?");
+  if (!ids.every((id) => clip.get(id))) throw new BadRequest("One of those clips is not here");
+
+  const others = cause in NO_CAUSE ? [] : [...new Set(extras)].filter((extra) => extra !== cause);
+  const felt = cause === "not_a_bark" ? [] : EMOTIONS.filter((emotion) => emotions.includes(emotion));
+  const insert = db.prepare("INSERT INTO labels (clip_id, cause, extras, emotions, note, labelled_by, labelled_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
+  return db.transaction(() => ids.map((id) =>
+    Number(insert.run(id, cause, JSON.stringify(others), JSON.stringify(felt), note.trim(), by, Date.now()).lastInsertRowid)))();
 }
 
 /** Undo only reaches back 10 minutes and only your own labels, so the history stays trustworthy. */
@@ -149,6 +183,8 @@ export function status() {
   return {
     clips: one("SELECT COUNT(*) FROM clips"),
     to_label: one("SELECT COUNT(*) FROM clips WHERE id NOT IN (SELECT clip_id FROM labels)"),
+    need_emotion: one(`SELECT COUNT(*) FROM newest_labels l WHERE ${NEEDS_EMOTION}`),
+    own_causes: one("SELECT COUNT(*) FROM own_causes"),
     // Barks heard in the last 5 minutes whose clip has not arrived yet
     on_the_way: one("SELECT COUNT(*) FROM alerts WHERE received_at > ? AND clip_id NOT IN (SELECT id FROM clips)", Date.now() - 300_000),
   };

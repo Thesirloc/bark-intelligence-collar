@@ -1,18 +1,29 @@
-import { type Clip, hintTexts, plural } from "./api";
+import type { ReactNode } from "react";
+import { barkTime, type Clip, exactTimeOfDay, hintTexts, listWords } from "./api";
+
+const MOTION: Record<string, string> = { resting: "Resting", walking: "Walking", running: "Running", shaking: "Shaking" };
 
 export function ClipFacts({ clip }: { clip: Clip }) {
   const hints = hintTexts(clip);
+  const seconds = clip.barks.map((bark) => `${Math.round(bark.t_ms / 1000)} s`);
+  const rows: [string, ReactNode][] = [
+    ["Time", <>{exactTimeOfDay(barkTime(clip))}</>],
+    ["Place", clip.place === "home" ? "Home" : "Away from home"],
+    ["GPS location", clip.lat == null || clip.lon == null ? "No GPS signal" : (
+      <>
+        {clip.accuracy_m == null ? "Found" : `Within ${Math.round(clip.accuracy_m)} m${clip.accuracy_m > 100 ? ", so only rough" : ""}`}{" "}
+        <a href={`https://www.openstreetmap.org/?mlat=${clip.lat}&mlon=${clip.lon}#map=18/${clip.lat}/${clip.lon}`} target="_blank" rel="noreferrer">Open map</a>
+      </>
+    )],
+    ["Dog's movement", MOTION[clip.motion] ?? "Not known"],
+    ["Barks in this clip", `${clip.barks.length}, at ${listWords(seconds)}`],
+    ["Bark score", `${clip.score.toFixed(2)} out of 1`],
+    ["Other sounds heard", hints.length ? <ul>{hints.map((hint) => <li key={hint}>{hint}</li>)}</ul> : "None recognised"],
+  ];
   return (
-    <>
-      <p className="facts">
-        {clip.place === "home" ? "At home" : "Away from home"}, {clip.motion === "unknown" ? "movement unknown" : clip.motion}, {plural(clip.barks.length, "bark")}
-        {clip.lat != null && clip.lon != null && (
-          <> <a href={`https://www.openstreetmap.org/?mlat=${clip.lat}&mlon=${clip.lon}#map=18/${clip.lat}/${clip.lon}`} target="_blank" rel="noreferrer">
-            See where{clip.accuracy_m != null && ` (within ${Math.round(clip.accuracy_m)} m)`}
-          </a></>
-        )}
-      </p>
-      {hints.length > 0 && <p className="hints"><strong>Also heard:</strong> {hints.join(", ")}</p>}
-    </>
+    <section className="clip-details" aria-label="Clip details">
+      <h3>Clip details</h3>
+      <dl>{rows.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+    </section>
   );
 }
