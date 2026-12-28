@@ -28,6 +28,7 @@ The download is about 720 MB. Step 2 took 10 minutes using one processor core. I
 | `6_esc50_check.py` | The ESC-50 frequency check | Under a minute |
 | `7_yamnet_layer.py` | YAMNet + trained layer, the collar-size option in Stage 2 | About 3 minutes |
 | `8_app_layer.py` | The layer inside the phone app, also trained on quiet and suddenly starting sounds. Saves `results/bark_layer.json` | About 10 minutes |
+| `9_test_report.py` | Precision, recall and false alarms for the test report. Run it after `8_app_layer.py` | Under a minute |
 
 Two scripts need extra installs:
 

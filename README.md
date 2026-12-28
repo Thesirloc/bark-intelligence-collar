@@ -25,6 +25,9 @@ Solid teal boxes are in the prototype. Dashed amber boxes are for later.
 | [`home-base`](home-base) | Server and labelling page in Node.js and React, with setup instructions |
 | [`model-tests`](model-tests) | How the detector was chosen and trained, with raw scores for every test clip |
 | [`test-receiver`](test-receiver) | A tiny stand-in for the home base, used while building the app |
+| [`docs`](docs) | Research note and design memo |
+| [`dataset`](dataset) | Labelled barks from the prototype, and how they were labelled |
+| [`video`](video) | The prototype detecting a bark, end to end |
 | [`test-report`](test-report) | Measured results, with the raw data |
 | [`project-log`](project-log) | Diagrams, plans, screens, and what broke along the way |
 
@@ -38,27 +41,29 @@ Solid teal boxes are in the prototype. Dashed amber boxes are for later.
 
 | Item | State |
 |---|---|
-| Research note | Will be added |
-| Design memo | Will be added |
+| [Research note](docs/research-note.pdf) | Done |
+| [Design memo](docs/design-memo.pdf) | Done |
 | App code | Done |
 | Base station code | Done |
-| Labelled dataset and labelling note | To do |
-| [Test report](test-report) with raw measurements | Battery done, the rest to do |
-| Failure log | To do |
-| 3-minute video | To do |
+| [Labelled dataset and labelling note](dataset) | 137 barks in 40 clips |
+| [Test report](test-report) with raw measurements | Detector and battery measured. GPS route not measured |
+| [Failure log](test-report/failure-log.md) | Done |
+| [Video of the prototype](video/demo.mp4) | Done |
 
 ## Bill of materials
 
-Nothing was bought for this prototype.
+Nothing was bought for this prototype. These are the prices paid earlier.
 
 | Part | Model | Paid |
 |---|---|---|
-| Collar unit | Samsung Galaxy S10+ (SM-G975F) | [FILL] |
-| Home base | [FILL: laptop model] | [FILL] |
+| Collar unit | Samsung Galaxy S10+ (SM-G975F) | ₹15,000 |
+| Home base | Acer Aspire 7 (pre-owned) | ₹50,000 |
 
 ## Photos
 
-[FILL: photos of the build]
+| The collar unit, listening | The home base |
+|---|---|
+| ![The phone running the Bark Collar app](photos/collar-unit.jpg) | ![The laptop showing the labelling page](photos/home-base.jpg) |
 
 ## Left for later versions
 

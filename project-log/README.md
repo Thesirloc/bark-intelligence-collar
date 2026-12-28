@@ -35,6 +35,8 @@ Solid teal boxes are in the prototype. Dashed amber boxes are for later.
 | `npm install` failed on the Windows laptop | Node was too old, and npm tried to compile the database package | Asked for Node 22.14 or newer, and installed with `--ignore-scripts` |
 | "Join barks close together" on the page was confusing | It hid single barks inside groups | Replaced it with a timeline where each bark can be opened on its own |
 
+The full story is in the [failure log](../test-report/failure-log.md).
+
 ## How the labelling page changed
 
 Screen 1 uses made-up clips. The others show real bark times from the first night, with stand-in sound.
