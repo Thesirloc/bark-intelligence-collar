@@ -117,6 +117,7 @@ prints these numbers and draws the chart.
 
 **Limits**
 
+- The test used the first detector. The retrained one does the same amount of work, so the drain should be the same, but that is not measured.
 - 35 hours is worked out from a 19% drop. The phone was not run until empty.
 - The screen was off and nobody used the phone, but other apps may have run in the background. So this is the drain of the whole phone, not of
   our app alone.

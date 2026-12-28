@@ -28,10 +28,10 @@ p.link(("gps", "r"), ("sensors", "l", 34), [("x", 330)]); p.link(("vitals", "t")
 # ---- training the detector
 p.raw("<span class='note future' style='left:66px;top:688px'>Later: the same parts in a sealed collar unit under 50 g</span>")
 p.zone(1250, 150, 310, 570, "Training", "In scope")
-p.node("esc", 1275, R1, 260, 122, "Training sounds", "ESC-50 dog clips, 1,960 other clips, added noise")
+p.node("esc", 1275, R1, 260, 122, "Training sounds", "ESC-50 with added noise, 40 English speakers, Hindi voices")
 p.node("train", 1275, R2 + 8, 260, 122, "Training script", "Python on a computer. Trains and tests our layer")
-p.node("newdata", 1275, R3, 260, H, "New recordings", "Labelled clips from this home", F)
-p.link(("esc", "b"), ("train", "t")); p.link(("newdata", "t"), ("train", "b"), kind=F)
+p.node("newdata", 1275, R3, 260, H, "Home recordings", "Real barks and false alarms")
+p.link(("esc", "b"), ("train", "t")); p.link(("newdata", "t"), ("train", "b"))
 p.link(("train", "l", -20), ("detector", "t"), [("x", 1225), ("y", 204)], "bark_layer.json, built into the app", 960, 204)
 
 # ---- home sensors, home base, owner
@@ -52,7 +52,7 @@ p.node("web", C[2], B2, w, H, "Page API", "/api, after signing in with a PIN")
 p.node("mood", C[1], B3, w, H + 10, "Emotion service", "Guesses emotions for each new clip", F)
 p.node("charts", C[2], B3, w, H + 10, "Charts and export", "ZIP with clips.csv, sound and motion")
 p.link(("uploader", "b", -40), ("api", "t", -50), label="", ); p.link(("api", "t", 60), ("uploader", "b", 70), kind=F)
-p.raw("<span class='l' style='left:840px;top:786px;background:#fff'>alert at once, 20 s clip every minute\nHTTP on home Wi-Fi</span><span class='l future' style='left:1205px;top:786px;background:#fff'>better detector\nlayer, later</span>")
+p.raw("<span class='l' style='left:840px;top:786px;background:#fff'>alert at once, 20 s clip every minute\nHTTP on home Wi-Fi</span><span class='l future' style='left:1205px;top:786px;background:#fff'>new layer over\nWi-Fi, later</span>")
 p.link(("api", "l"), ("svc", "r", -80)); p.link(("web", "l"), ("svc", "r", 80), both=True)
 p.link(("svc", "l", -80), ("db", "r"), both=True); p.link(("svc", "l", 80), ("files", "r"), both=True)
 p.link(("svc", "b"), ("mood", "t"), kind=F, both=True); p.link(("charts", "t"), ("web", "b"), both=True)
@@ -65,7 +65,7 @@ p.node("owner", 1275, B1, 260, H, "Owner", "Plays each clip and labels it")
 p.node("page", 1275, B2, 260, H, "Web page", "React: To label, All clips, Charts")
 p.node("alert", 1275, B3, 260, H + 10, "Owner alerts", "“She has sounded distressed for 10 minutes”", F)
 p.link(("owner", "b"), ("page", "t"), label="cause, emotions", both=True); p.link(("page", "l"), ("web", "r"), both=True); p.link(("alert", "t"), ("page", "b"), label="opens the clip", kind=F)
-p.link(("page", "r"), ("newdata", "r"), [("x", 1549)], "ZIP of clips", 1475, 786, F, bg="#fff")
+p.link(("page", "r"), ("newdata", "r"), [("x", 1549)], "home clips", 1480, 786, bg="#fff")
 
 # ---- learning
 L = 1470; L1, L2 = L + 78, L + 268

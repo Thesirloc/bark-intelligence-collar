@@ -24,6 +24,8 @@ Solid teal boxes are in the prototype. Dashed amber boxes are for later.
 | 28 Dec 2026 | Left the phone listening overnight, and used those clips to improve the labelling page |
 | 28 Dec 2026 | Added emotions, the owner's own causes, and a timeline to pick barks from |
 | 28 Dec 2026 | Drew the full architecture, and planned bark types and emotion learning |
+| 28 Dec 2026 | Measured battery life and the detector, and found that TV and people set it off at home |
+| 28 Dec 2026 | Retrained the detector on those sounds and on many voices, in app 1.3 |
 
 ## What broke, and what we changed
 

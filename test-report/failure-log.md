@@ -8,7 +8,7 @@ Six things that broke, what I learned, and what I changed.
   set it off, and it missed quiet barks.
 - **Why:** it had learned only from full-volume clips that were already playing. The phone hears any volume, and silence before each sound.
 - **What I changed:** I trained it again with quiet copies and copies that start in a silent room. Two of the last three checks must now agree.
-- **Result:** in the desk test, false alarms fell to 2.0%, with 97.7% of barks caught.
+- **Result:** in the desk test, false alarms fell to 2.0%, with 97.7% of barks caught. That was not the whole story: see the next one.
 - **Lesson:** test the way the device really listens, not the way the dataset is stored.
 
 ## 2. At home, TV and people set the detector off

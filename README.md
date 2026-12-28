@@ -11,7 +11,8 @@ For this prototype the wearable is an Android phone. The product would be a smal
 2. When it hears a bark, it tells the home base at once, and saves 10 s of sound from before and after.
 3. Every minute it sends its waiting clips to the home base over home Wi-Fi.
 4. The owner opens a web page, plays each clip and taps what caused it.
-5. The labelled clips can be downloaded, and used to train the detector again.
+5. The clips can be downloaded and used to train the detector again. App 1.3 has a detector retrained this way: see the
+   [test report](test-report).
 
 Solid teal boxes are in the prototype. Dashed amber boxes are for later.
 
