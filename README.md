@@ -18,6 +18,22 @@ Solid teal boxes are in the prototype. Dashed amber boxes are for later.
 
 ![The full architecture, with the prototype and the future scope](project-log/diagrams/architecture.png)
 
+## Screens
+
+**The collar app,** on the Galaxy S10+ during the overnight test:
+
+| Listening | A bark is heard and sent | The laptop is off, so clips wait on the phone |
+|---|---|---|
+| <img src="project-log/screens/app/1-listening.png" width="240" alt="The app listening, with no clips yet"> | <img src="project-log/screens/app/2-bark-heard.png" width="240" alt="The app with a bark score of 0.86 and one clip sent"> | <img src="project-log/screens/app/3-laptop-off.png" width="240" alt="The app with 24 clips found, 21 sent and 3 waiting"> |
+
+**The home base,** where the owner labels each bark and sees the patterns:
+
+| Label a bark | Charts |
+|---|---|
+| <img src="project-log/screens/4-barks-inside-a-circle.png" width="400" alt="The timeline, with one circle opened to show each bark"> | <img src="project-log/screens/6-charts.png" width="400" alt="Charts of the labelled barks"> |
+
+The other screens, and how they changed, are in the [project log](project-log/README.md#the-collar-app).
+
 ## What is here
 
 | Folder | What it is |

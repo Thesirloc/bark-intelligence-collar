@@ -6,7 +6,7 @@ How the project was planned, designed and changed along the way.
 |---|---|
 | [`diagrams`](diagrams) | The architecture pictures, and the small scripts that draw them |
 | [`plans`](plans) | Plans for work that is not built yet |
-| [`screens`](screens) | The labelling page, from the first version to the current one |
+| [`screens`](screens) | The collar app, and the labelling page from the first version to the current one |
 
 ## Architecture
 
@@ -39,6 +39,18 @@ Solid teal boxes are in the prototype. Dashed amber boxes are for later.
 | "Join barks close together" on the page was confusing | It hid single barks inside groups | Replaced it with a timeline where each bark can be opened on its own |
 
 The full story is in the [failure log](../test-report/failure-log.md).
+
+## The collar app
+
+Real screenshots from the Galaxy S10+ on 28 December 2026. The pairing code is covered. They show the first detector, with its cut-off of 0.81.
+App 1.3 looks the same, with a cut-off of 0.88.
+
+| Screen | What it shows |
+|---|---|
+| [1. Listening](screens/app/1-listening.png) | 2:36 am, battery at 84%. Connected to the home base, with no clips yet |
+| [2. A bark is heard](screens/app/2-bark-heard.png) | 2:38 am. The score is 0.86, over the cut-off, and the first clip is sent |
+| [3. The laptop is off](screens/app/3-laptop-off.png) | 9:12 am, battery at 66%. 24 clips found, 21 sent, and 3 waiting safely on the phone |
+| [4. Settings](screens/app/4-settings.png) | 1:15 pm. All 34 clips are sent. The cut-off can be changed here |
 
 ## How the labelling page changed
 
