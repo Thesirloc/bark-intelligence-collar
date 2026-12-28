@@ -52,6 +52,11 @@ App 1.3 looks the same, with a cut-off of 0.88.
 | [3. The laptop is off](screens/app/3-laptop-off.png) | 9:12 am, battery at 66%. 24 clips found, 21 sent, and 3 waiting safely on the phone |
 | [4. Settings](screens/app/4-settings.png) | 1:15 pm. All 34 clips are sent. The cut-off can be changed here |
 
+## The home base on the laptop
+
+[The terminal](screens/home-base/terminal.png) on 27 December 2026, from 10:16 to 10:26 pm. Each "Bark heard" line is an alert sent at once, and
+each "Clip saved" line is the recording that follows within about a minute. The PIN and pairing code are covered.
+
 ## How the labelling page changed
 
 Screen 1 uses made-up clips. The others show real bark times from the first night, with stand-in sound.

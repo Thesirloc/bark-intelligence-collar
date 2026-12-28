@@ -32,6 +32,10 @@ Solid teal boxes are in the prototype. Dashed amber boxes are for later.
 |---|---|
 | <img src="project-log/screens/4-barks-inside-a-circle.png" width="400" alt="The timeline, with one circle opened to show each bark"> | <img src="project-log/screens/6-charts.png" width="400" alt="Charts of the labelled barks"> |
 
+**The home base running on the laptop,** as alerts and clips arrive from the phone. The PIN and pairing code are covered:
+
+<img src="project-log/screens/home-base/terminal.png" width="500" alt="The home base in a terminal, listing each bark heard and each clip saved">
+
 The other screens, and how they changed, are in the [project log](project-log/README.md#the-collar-app).
 
 ## What is here
